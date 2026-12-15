@@ -7,6 +7,7 @@ from aiohttp import ClientError, ClientTimeout
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.config_validation import config_entry_only_config_schema
 
 from .client import MoonrakerClient, MoonrakerError
 from .const import (
@@ -20,6 +21,8 @@ from .http import MCPView
 from .policy import allowed_tools
 
 MAX_RESPONSE_BYTES = 1024 * 1024
+
+CONFIG_SCHEMA = config_entry_only_config_schema(DOMAIN)
 
 
 @dataclass
