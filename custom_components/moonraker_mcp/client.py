@@ -317,12 +317,21 @@ class MoonrakerClient:
             result = json.loads(raw)
         except (ValueError, UnicodeError) as exc:
             raise MoonrakerError("Invalid upload response") from exc
+        # Moonraker forks answer either {"result": {...}} or the bare
+        # payload {"item": {...}, "print_started": false, ...}.
         received = result.get("result") if isinstance(result, dict) else None
+        if not isinstance(received, dict):
+            received = result if isinstance(result, dict) else None
         if not isinstance(received, dict):
             # Never infer success from the HTTP status alone.
             raise MoonrakerError("Upload response could not be verified")
+        if received.get("print_started") or received.get("print_queued"):
+            raise MoonrakerError("Upload unexpectedly started or queued a print")
         item = received.get("item")
-        if received.get("root") != "gcodes":
+        root = received.get("root")
+        if root is None and isinstance(item, dict):
+            root = item.get("root")
+        if root != "gcodes":
             raise MoonrakerError("Upload response root mismatch")
         if not isinstance(item, dict) or item.get("path") != filename:
             raise MoonrakerError("Upload response path mismatch")

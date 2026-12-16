@@ -5,7 +5,7 @@
 Assistant integration distributed through HACS. Read-only by default, with
 opt-in Safe Print write tools.
 
-> **Beta 0.2.0-beta.2 — Safe Print phase.** Write tools exist but stay
+> **Beta 0.2.0-beta.3 — Safe Print phase.** Write tools exist but stay
 > hidden and denied until you enable the master switch **and** each
 > individual permission in the integration options. There is still no
 > arbitrary G-code execution, power switching or file deletion.
@@ -150,7 +150,7 @@ con [Moonraker](https://moonraker.readthedocs.io/), como integración nativa de
 Home Assistant distribuida por HACS. Solo lectura por defecto, con
 herramientas de escritura Safe Print opcionales.
 
-> **Beta 0.2.0-beta.2 — fase Safe Print.** Las herramientas de escritura
+> **Beta 0.2.0-beta.3 — fase Safe Print.** Las herramientas de escritura
 > existen pero quedan ocultas y denegadas hasta que actives el interruptor
 > maestro **y** cada permiso individual en las opciones de la integración.
 > Sigue sin haber ejecución arbitraria de G-code, conmutación de

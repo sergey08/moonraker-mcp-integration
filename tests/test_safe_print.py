@@ -98,9 +98,15 @@ class StatefulTransport:
             self.posts.append(url)
             # Extract the multipart filename like Moonraker would report.
             name = body.split(b'filename="', 1)[1].split(b'"', 1)[0].decode()
-            # Moonraker answers /server/files/upload with 201 Created.
+            # Moonraker answers /server/files/upload with 201 Created
+            # and a bare payload (verified live on the Snapmaker U1).
             return 201, json.dumps(
-                {"result": {"root": "gcodes", "item": {"path": name}}}
+                {
+                    "action": "create_file",
+                    "item": {"path": name, "root": "gcodes", "size": 1},
+                    "print_started": False,
+                    "print_queued": False,
+                }
             ).encode()
         if method == "POST" and "/printer/print/" in url:
             self.posts.append(url)
@@ -591,7 +597,7 @@ class ProtocolWriteTests(unittest.TestCase):
             output = run(TOOLS["moonraker_mcp_version"]["handler"](
                 client, {}, context
             ))
-            self.assertEqual(output["integration_version"], "0.2.0-beta.2")
+            self.assertEqual(output["integration_version"], "0.2.0-beta.3")
             self.assertFalse(output["read_only"])
             self.assertTrue(output["safe_print_enabled"])
             output = run(TOOLS["moonraker_mcp_version"]["handler"](client, {}))

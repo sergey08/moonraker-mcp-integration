@@ -55,7 +55,7 @@ except ImportError:  # Offline tests import the modules directly
         tool_safe_print_start,
     )
 
-    VERSION = "0.2.0-beta.2"
+    VERSION = "0.2.0-beta.3"
 
 KLIPPY_STATES = ("ready", "startup", "shutdown", "error", "disconnected")
 PRINT_STATES = ("standby", "printing", "paused", "complete", "cancelled", "error")
