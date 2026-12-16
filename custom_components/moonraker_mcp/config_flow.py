@@ -14,15 +14,19 @@ from homeassistant.helpers.selector import (
 
 from .client import MoonrakerClient, MoonrakerError, validate_base_url
 from .const import (
+    CONF_ENABLE_TUNNEL,
     CONF_MCP_TOKEN,
     CONF_MOONRAKER_API_KEY,
     CONF_MOONRAKER_URL,
     CONF_PROFILES,
     CONF_SAFE_PRINT_PERMISSIONS,
+    CONF_TUNNEL_API_KEY,
+    CONF_TUNNEL_ID,
     DEFAULT_MOONRAKER_URL,
     DOMAIN,
     WRITE_PERMISSION_KEYS,
 )
+from .tunnel import TunnelError, TunnelPaths, validate_runtime_key, validate_tunnel_id
 from .policy import (
     PROFILE_NAMES,
     allowed_tools,
@@ -212,6 +216,9 @@ class MoonrakerMCPOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         current = {**self.config_entry.data, **self.config_entry.options}
+        paths = TunnelPaths(
+            self.hass.config.path(".storage", DOMAIN, "tunnel")
+        )
         if user_input is not None:
             profiles = user_input.get(CONF_PROFILES, [])
             write_values = _write_values(
@@ -220,27 +227,60 @@ class MoonrakerMCPOptionsFlow(OptionsFlow):
             write_permissions = {
                 key: write_values[key] for key in WRITE_PERMISSION_KEYS
             }
+            enable_tunnel = bool(user_input.get(CONF_ENABLE_TUNNEL, False))
+            tunnel_id = user_input.get(CONF_TUNNEL_ID, "").strip()
+            tunnel_key = user_input.get(CONF_TUNNEL_API_KEY, "").strip()
+            error = None
             try:
                 allowed_tools(profiles, write_permissions)
             except ValueError:
+                error = "invalid_profiles"
+            if error is None and (enable_tunnel or tunnel_id):
+                try:
+                    validate_tunnel_id(tunnel_id)
+                except TunnelError:
+                    error = "invalid_tunnel_id"
+            if error is None and tunnel_key:
+                try:
+                    validate_runtime_key(tunnel_key)
+                except TunnelError:
+                    error = "invalid_tunnel_key"
+            if error is not None:
                 return self.async_show_form(
                     step_id="init",
-                    data_schema=self._schema(
-                        {**current, **write_values, CONF_PROFILES: profiles}
-                    ),
-                    errors={"base": "invalid_profiles"},
+                    data_schema=self._schema(current),
+                    errors={"base": error},
+                    description_placeholders=self._placeholders(paths),
                 )
-            # Preserve any other stored options instead of replacing
-            # the whole options dict.
+            if tunnel_key:
+                # Stored as a private file, never in entry options.
+                await self.hass.async_add_executor_job(
+                    paths.store_key, tunnel_key
+                )
             data = {
                 **self.config_entry.options,
                 CONF_PROFILES: profiles,
                 **write_values,
+                CONF_ENABLE_TUNNEL: enable_tunnel,
+                CONF_TUNNEL_ID: tunnel_id,
             }
+            data.pop(CONF_TUNNEL_API_KEY, None)
             return self.async_create_entry(title="", data=data)
         return self.async_show_form(
-            step_id="init", data_schema=self._schema(current)
+            step_id="init",
+            data_schema=self._schema(current),
+            description_placeholders=self._placeholders(paths),
         )
+
+    def _placeholders(self, paths):
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        tunnel = getattr(runtime, "tunnel", None)
+        state = tunnel.state if tunnel is not None else "stopped"
+        return {
+            "tunnel_status": state,
+            "tunnel_key_stored": "✓" if paths.has_key() else "—",
+            "tunnel_binary": "✓" if paths.binary.is_file() else "—",
+        }
 
     @staticmethod
     def _schema(current):
@@ -251,5 +291,14 @@ class MoonrakerMCPOptionsFlow(OptionsFlow):
                     default=list(current.get(CONF_PROFILES, [])),
                 ): PROFILES_SELECTOR,
                 **_write_schema_fields(current),
+                vol.Optional(
+                    CONF_ENABLE_TUNNEL,
+                    default=bool(current.get(CONF_ENABLE_TUNNEL, False)),
+                ): bool,
+                vol.Optional(
+                    CONF_TUNNEL_ID,
+                    default=current.get(CONF_TUNNEL_ID, ""),
+                ): str,
+                vol.Optional(CONF_TUNNEL_API_KEY, default=""): PASSWORD,
             }
         )

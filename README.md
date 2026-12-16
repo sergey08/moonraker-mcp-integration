@@ -5,7 +5,8 @@
 Assistant integration distributed through HACS. Read-only by default, with
 opt-in Safe Print write tools.
 
-> **Stable 0.2.2 — read-only phase A + Safe Print phase B.** All 31 tools
+> **Beta 0.3.0-beta.1 adds the optional ChatGPT tunnel** (below).
+> Stable 0.2.2 — read-only phase A + Safe Print phase B.** All 31 tools
 > are included: 23 read-only tools and 8 Safe Print write tools. Write
 > tools stay hidden and denied until you enable the master switch **and**
 > each individual permission in the integration options. There is still
@@ -99,6 +100,42 @@ Example prompts:
 - “Show the last print jobs and the history totals.”
 - With Safe Print enabled and your explicit approval: “Pause the print”,
   “Upload this G-code without printing it”, “Start `part.gcode`”.
+
+## ChatGPT tunnel (optional, OpenAI Secure MCP Tunnel)
+
+ChatGPT cannot reach your Home Assistant directly; OpenAI's Secure MCP
+Tunnel bridges it. This was part of the retired add-on and returns here
+as an opt-in, off by default. The official `tunnel-client` binary is
+never bundled or downloaded by the integration, mirroring the Obsidian
+MCP integration:
+
+1. Download the official `tunnel-client` for your Home Assistant
+   architecture (amd64 or aarch64) from OpenAI's tunnel-client releases
+   and verify it.
+2. Place it at
+   `config/.storage/moonraker_mcp/tunnel/bin/tunnel-client` and make it
+   executable (`chmod +x`). The integration creates the private
+   (0700) folders on first use.
+3. In **Configure** options enable the ChatGPT tunnel, enter your
+   existing Tunnel ID (`tunnel_…`) and a runtime key (a fresh,
+   restricted key is recommended after migrating). The key is stored
+   in a private 0600 file, never shown, and passed to the client as
+   `file:` so it never appears in process arguments or logs. Blank
+   keeps the stored key; the form shows whether key and binary are
+   present and the tunnel state.
+4. Save: the entry reloads and the tunnel starts after a fail-closed
+   preflight (id, executable binary and stored key must all be
+   present). Your existing ChatGPT connector keeps pointing at the
+   same tunnel, no reconfiguration needed there.
+
+The tunnel targets an ephemeral loopback bridge that rejects browser
+`Origin` headers and non-local hosts and injects the integration's own
+Bearer token. If `tunnel-client` exits it is restarted with bounded
+backoff (5 s → 5 min, then it stops and logs a warning); stopping or
+reloading the entry stops it cleanly. Run only one tunnel client per
+tunnel: never the retired add-on and this integration at the same
+time. Note that enabled Safe Print permissions are then reachable from
+ChatGPT too, still behind their confirmation phrases.
 
 ## Safe Print (write tools, opt-in)
 
@@ -300,6 +337,42 @@ Ejemplos de preguntas:
 - «Muéstrame las últimas impresiones y los totales del historial.»
 - Con Safe Print activado y tu aprobación explícita: «Pausa la impresión»,
   «Sube este G-code sin imprimirlo», «Inicia `part.gcode`».
+
+## Túnel ChatGPT (opcional, OpenAI Secure MCP Tunnel)
+
+ChatGPT no puede llegar directamente a tu Home Assistant; el Secure
+MCP Tunnel de OpenAI hace de puente. Estaba en la aplicación retirada
+y vuelve aquí como opción, apagada por defecto. El binario oficial
+`tunnel-client` nunca se empaqueta ni se descarga, igual que en la
+integración Obsidian MCP:
+
+1. Descarga el `tunnel-client` oficial para la arquitectura de tu Home
+   Assistant (amd64 o aarch64) desde las releases de OpenAI y
+   verifícalo.
+2. Colócalo en
+   `config/.storage/moonraker_mcp/tunnel/bin/tunnel-client` y hazlo
+   ejecutable (`chmod +x`). La integración crea las carpetas privadas
+   (0700) en el primer uso.
+3. En las opciones de **Configurar** activa el túnel ChatGPT, introduce
+   tu Tunnel ID existente (`tunnel_…`) y una clave de ejecución (se
+   recomienda una nueva y restringida tras migrar). La clave se guarda
+   en un archivo privado 0600, nunca se muestra y se pasa al cliente
+   como `file:`, sin aparecer en argumentos ni registros. Vacío
+   conserva la guardada; el formulario muestra si clave y binario
+   están presentes y el estado del túnel.
+4. Guarda: la entrada se recarga y el túnel arranca tras un preflight
+   fail-closed (ID, binario ejecutable y clave guardada deben estar).
+   Tu conector de ChatGPT sigue apuntando al mismo túnel, sin
+   reconfigurarlo.
+
+El túnel apunta a un bridge loopback efímero que rechaza cabeceras
+`Origin` de navegador y hosts no locales e inyecta el Bearer propio de
+la integración. Si `tunnel-client` sale, se reinicia con backoff
+acotado (5 s → 5 min y luego para registrando un aviso); parar o
+recargar la entrada lo detiene limpiamente. Un solo cliente por túnel:
+nunca la aplicación retirada y esta integración a la vez. Ojo: los
+permisos Safe Print activados quedan alcanzables también desde
+ChatGPT, siempre tras sus frases de confirmación.
 
 ## Safe Print (herramientas de escritura, opcionales)
 

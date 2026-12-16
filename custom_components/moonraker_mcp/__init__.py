@@ -17,13 +17,17 @@ from .client import (
     read_response_body,
 )
 from .const import (
+    CONF_ENABLE_TUNNEL,
     CONF_MCP_TOKEN,
     CONF_MOONRAKER_API_KEY,
     CONF_MOONRAKER_URL,
     CONF_PROFILES,
+    CONF_TUNNEL_ID,
     DOMAIN,
 )
 from .http import MCPView
+from .protocol import handle_message
+from .tunnel import TunnelError, TunnelManager, TunnelPaths
 from .policy import allowed_tools, resolve_write_permissions, write_tools_for
 from .safe_print import (
     OperationJournal,
@@ -45,6 +49,7 @@ class Runtime:
     token: str
     allowed: frozenset
     context: SafePrintContext
+    tunnel: TunnelManager | None = None
 
 
 def _make_transport(hass: HomeAssistant):
@@ -131,6 +136,41 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     entry.runtime_data = runtime
     hass.data[DOMAIN] = runtime
+    if data.get(CONF_ENABLE_TUNNEL):
+        # Optional ChatGPT tunnel; fail-closed preflight, never blocks
+        # the integration itself if the binary/key are not in place.
+        paths = TunnelPaths(storage_dir / "tunnel")
+
+        async def tunnel_handler(token, message):
+            from hmac import compare_digest
+
+            if not compare_digest(token.encode(), runtime.token.encode()):
+                return {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32001, "message": "Unauthorized"},
+                }
+            return await handle_message(
+                runtime.client, runtime.allowed, message, runtime.context
+            )
+
+        manager = TunnelManager(
+            paths,
+            data.get(CONF_TUNNEL_ID, ""),
+            runtime.token,
+            tunnel_handler,
+        )
+        runtime.tunnel = manager
+        try:
+            await manager.start()
+        except TunnelError:
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "Moonraker MCP tunnel not started: preflight failed "
+                "(check tunnel id, binary and stored key)"
+            )
+            manager.state = "preflight_failed"
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 
@@ -140,7 +180,10 @@ async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Remove MCP access for this entry."""
+    """Remove MCP access for this entry and stop the tunnel."""
+    runtime = getattr(entry, "runtime_data", None)
+    if runtime is not None and runtime.tunnel is not None:
+        await runtime.tunnel.stop()
     if hass.data.get(DOMAIN) is entry.runtime_data:
         hass.data.pop(DOMAIN, None)
     return True

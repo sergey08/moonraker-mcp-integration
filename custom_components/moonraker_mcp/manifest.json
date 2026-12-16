@@ -16,5 +16,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/sergey08/moonraker-mcp-integration/issues",
   "single_config_entry": true,
-  "version": "0.2.2"
+  "version": "0.3.0-beta.1"
 }

@@ -41,19 +41,27 @@
   "options": {
     "error": {
       "invalid_profiles": "Selecciona solo perfiles de solo lectura conocidos.",
-      "invalid_write_permissions": "Selecciona solo permisos Safe Print conocidos."
+      "invalid_write_permissions": "Selecciona solo permisos Safe Print conocidos.",
+      "invalid_tunnel_id": "El ID del túnel debe empezar por tunnel_.",
+      "invalid_tunnel_key": "Introduce una clave de ejecución válida (sin espacios)."
     },
     "step": {
       "init": {
         "data": {
           "profiles": "Perfiles opcionales de solo lectura",
-          "safe_print_permissions": "Permisos de escritura Safe Print"
+          "safe_print_permissions": "Permisos de escritura Safe Print",
+          "enable_tunnel": "Túnel ChatGPT (OpenAI Secure MCP Tunnel)",
+          "tunnel_id": "ID del túnel (tunnel_…)",
+          "tunnel_api_key": "Clave de ejecución del túnel (vacío conserva la guardada)"
         },
-        "description": "Perfiles opcionales de solo lectura y permisos de escritura Safe Print. Las cinco herramientas base están siempre disponibles. Las de escritura quedan ocultas salvo que el interruptor maestro y su permiso individual estén activados; quien tenga el token MCP podría entonces cambiar el estado de la impresora, activa solo lo necesario.",
+        "description": "Perfiles opcionales de solo lectura y permisos de escritura Safe Print. Las cinco herramientas base están siempre disponibles. Las de escritura quedan ocultas salvo que el interruptor maestro y su permiso individual estén activados; quien tenga el token MCP podría entonces cambiar el estado de la impresora, activa solo lo necesario. Túnel: estado {tunnel_status}, clave guardada {tunnel_key_stored}, binario presente {tunnel_binary}.",
         "title": "Perfiles Moonraker MCP y Safe Print",
         "data_description": {
           "profiles": "Grupos opcionales de herramientas de solo lectura. Las cinco herramientas base están siempre disponibles; marca solo los datos extra que quieras que vean los clientes MCP.",
-          "safe_print_permissions": "Marca el interruptor maestro y cada acción que quieras permitir. Las herramientas de escritura quedan ocultas y denegadas salvo que ambos estén marcados; quien tenga el token MCP podría entonces cambiar el estado de la impresora, activa solo lo necesario."
+          "safe_print_permissions": "Marca el interruptor maestro y cada acción que quieras permitir. Las herramientas de escritura quedan ocultas y denegadas salvo que ambos estén marcados; quien tenga el token MCP podría entonces cambiar el estado de la impresora, activa solo lo necesario.",
+          "enable_tunnel": "Puente opcional para que ChatGPT llegue a este servidor MCP por el Secure MCP Tunnel de OpenAI. Apagado por defecto; coloca antes el binario oficial tunnel-client en la carpeta privada del túnel (ver README).",
+          "tunnel_id": "Tu identificador de túnel de OpenAI existente, empieza por tunnel_.",
+          "tunnel_api_key": "Se guarda en un archivo privado, nunca se muestra. Clave guardada: {tunnel_key_stored} · Binario presente: {tunnel_binary} · Estado del túnel: {tunnel_status}"
         }
       }
     }

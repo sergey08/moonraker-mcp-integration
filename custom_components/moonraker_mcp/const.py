@@ -1,7 +1,7 @@
 """Constants for Moonraker MCP."""
 
 DOMAIN = "moonraker_mcp"
-VERSION = "0.2.2"
+VERSION = "0.3.0-beta.1"
 
 CONF_MOONRAKER_URL = "moonraker_url"
 CONF_MOONRAKER_API_KEY = "moonraker_api_key"
@@ -29,3 +29,9 @@ WRITE_PERMISSION_KEYS = (
 )
 
 DEFAULT_MOONRAKER_URL = "http://printer.local:7125"
+
+# Optional OpenAI Secure MCP Tunnel (ChatGPT). Off by default; the
+# runtime key is stored in a private file, never in entry data.
+CONF_ENABLE_TUNNEL = "enable_tunnel"
+CONF_TUNNEL_ID = "tunnel_id"
+CONF_TUNNEL_API_KEY = "tunnel_api_key"

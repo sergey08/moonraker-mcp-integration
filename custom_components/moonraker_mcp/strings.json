@@ -41,19 +41,27 @@
   "options": {
     "error": {
       "invalid_profiles": "Select only known read-only profiles.",
-      "invalid_write_permissions": "Select only known Safe Print permissions."
+      "invalid_write_permissions": "Select only known Safe Print permissions.",
+      "invalid_tunnel_id": "Tunnel ID must start with tunnel_.",
+      "invalid_tunnel_key": "Enter a valid tunnel runtime key (no spaces)."
     },
     "step": {
       "init": {
         "data": {
           "profiles": "Optional read-only profiles",
-          "safe_print_permissions": "Safe Print write permissions"
+          "safe_print_permissions": "Safe Print write permissions",
+          "enable_tunnel": "ChatGPT tunnel (OpenAI Secure MCP Tunnel)",
+          "tunnel_id": "Tunnel ID (tunnel_…)",
+          "tunnel_api_key": "Tunnel runtime key (blank keeps stored key)"
         },
-        "description": "Optional read-only profiles and Safe Print write permissions. The five base tools are always available. Write tools stay hidden unless the master switch and their individual permission are both on; anyone holding the MCP token could then change printer state, so enable only what you need.",
+        "description": "Optional read-only profiles and Safe Print write permissions. The five base tools are always available. Write tools stay hidden unless the master switch and their individual permission are both on; anyone holding the MCP token could then change printer state, so enable only what you need. Tunnel: state {tunnel_status}, key stored {tunnel_key_stored}, binary present {tunnel_binary}.",
         "title": "Moonraker MCP profiles and Safe Print",
         "data_description": {
           "profiles": "Optional read-only tool groups. The five base tools are always available; tick only the extra data you want MCP clients to see.",
-          "safe_print_permissions": "Tick the master switch and each action you want to allow. Write tools stay hidden and denied unless both are ticked; anyone holding the MCP token could then change printer state, so enable only what you need."
+          "safe_print_permissions": "Tick the master switch and each action you want to allow. Write tools stay hidden and denied unless both are ticked; anyone holding the MCP token could then change printer state, so enable only what you need.",
+          "enable_tunnel": "Optional bridge so ChatGPT can reach this MCP server through OpenAI's Secure MCP Tunnel. Off by default; place the official tunnel-client binary in the private tunnel folder first (see README).",
+          "tunnel_id": "Your existing OpenAI tunnel identifier, starting with tunnel_.",
+          "tunnel_api_key": "Stored in a private file, never shown. Key stored: {tunnel_key_stored} · Binary present: {tunnel_binary} · Tunnel state: {tunnel_status}"
         }
       }
     }

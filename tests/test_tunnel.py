@@ -1,0 +1,214 @@
+"""Offline tests for the optional OpenAI tunnel (fake binary)."""
+
+import asyncio
+import json
+import os
+import stat
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[1]
+        / "custom_components" / "moonraker_mcp"),
+)
+
+from tunnel import (  # noqa: E402
+    LoopbackBridge,
+    TunnelError,
+    TunnelManager,
+    TunnelPaths,
+    build_command,
+    sanitized_env,
+    validate_runtime_key,
+    validate_tunnel_id,
+)
+
+KEY = "sk-test-runtime-key-0123456789"
+TOKEN = "t" * 40
+
+
+def make_paths(tmp, binary=True, key=True):
+    paths = TunnelPaths(Path(tmp) / "tunnel").prepare()
+    if binary:
+        paths.binary.write_text("#!/bin/sh\nexit 0\n")
+        os.chmod(paths.binary, 0o700)
+    if key:
+        paths.store_key(KEY)
+    return paths
+
+
+class PreflightTests(unittest.TestCase):
+    def test_id_and_key_validation(self):
+        self.assertEqual(validate_tunnel_id(" tunnel_abc-1 "), "tunnel_abc-1")
+        for bad in ("", "abc", "tunnel_", "tunnel_a b"):
+            with self.assertRaises(TunnelError):
+                validate_tunnel_id(bad)
+        with self.assertRaises(TunnelError):
+            validate_runtime_key("short")
+        with self.assertRaises(TunnelError):
+            validate_runtime_key("has space in the middle ok")
+
+    def test_preflight_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(TunnelError):
+                make_paths(tmp+"/a", binary=False).preflight("tunnel_x")
+            with self.assertRaises(TunnelError):
+                make_paths(tmp+"/b", key=False).preflight("tunnel_x")
+            paths = make_paths(tmp+"/c")
+            os.chmod(paths.binary, 0o600)
+            with self.assertRaises(TunnelError):
+                paths.preflight("tunnel_x")
+            os.chmod(paths.binary, 0o700)
+            self.assertTrue(paths.preflight("tunnel_x"))
+
+    def test_private_permissions_and_atomic_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = make_paths(tmp)
+            for directory in (paths.root, paths.bin_dir, paths.run_dir):
+                self.assertEqual(stat.S_IMODE(directory.stat().st_mode), 0o700)
+            self.assertEqual(
+                stat.S_IMODE(paths.api_key_file.stat().st_mode), 0o600
+            )
+            self.assertEqual(paths.api_key_file.read_text(), KEY)
+            paths.store_key("sk-rotated-key-0123456789")
+            self.assertNotIn(KEY, paths.api_key_file.read_text())
+
+    def test_command_never_contains_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = make_paths(tmp)
+            command = build_command(paths, "tunnel_x", 12345)
+            joined = " ".join(command)
+            self.assertNotIn(KEY, joined)
+            self.assertIn(f"file:{paths.api_key_file}", command)
+            self.assertIn("channel=main,url=http://127.0.0.1:12345/mcp", command)
+
+    def test_sanitized_env_drops_secrets(self):
+        os.environ["SUPERVISOR_TOKEN"] = "nope"
+        try:
+            self.assertNotIn("SUPERVISOR_TOKEN", sanitized_env())
+        finally:
+            del os.environ["SUPERVISOR_TOKEN"]
+
+
+async def http_post(port, body, headers=None, path="/mcp"):
+    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    raw = json.dumps(body).encode()
+    lines = [f"POST {path} HTTP/1.1", f"Host: 127.0.0.1:{port}",
+             f"Content-Length: {len(raw)}"]
+    for name, value in (headers or {}).items():
+        lines.append(f"{name}: {value}")
+    writer.write(("\r\n".join(lines) + "\r\n\r\n").encode() + raw)
+    await writer.drain()
+    response = await asyncio.wait_for(reader.read(), timeout=5)
+    writer.close()
+    status = int(response.split(b" ", 2)[1])
+    payload = response.split(b"\r\n\r\n", 1)[1]
+    return status, json.loads(payload) if payload else None
+
+
+class BridgeTests(unittest.TestCase):
+    def test_bridge_injects_token_and_rejects_origin(self):
+        async def scenario():
+            seen = []
+
+            async def handler(token, message):
+                seen.append(token)
+                return {"jsonrpc": "2.0", "id": message["id"],
+                        "result": {"ok": True}}
+
+            bridge = LoopbackBridge(TOKEN, handler)
+            port = await bridge.start()
+            try:
+                status, payload = await http_post(
+                    port, {"jsonrpc": "2.0", "id": 1, "method": "ping"})
+                self.assertEqual(status, 200)
+                self.assertTrue(payload["result"]["ok"])
+                self.assertEqual(seen, [TOKEN])
+                status, _ = await http_post(
+                    port, {"id": 2}, {"Origin": "https://evil.example"})
+                self.assertEqual(status, 403)
+                status, _ = await http_post(port, {"id": 3}, path="/other")
+                self.assertEqual(status, 405)
+            finally:
+                await bridge.stop()
+
+        asyncio.run(scenario())
+
+
+class FakeProcess:
+    def __init__(self, code=1, hang=False):
+        self.returncode = None
+        self._code = code
+        self._hang = hang
+        self.terminated = False
+
+    async def wait(self):
+        if self._hang and not self.terminated:
+            await asyncio.sleep(3600)
+        self.returncode = self._code
+        return self._code
+
+    def terminate(self):
+        self.terminated = True
+
+    def kill(self):
+        self.terminated = True
+
+
+class LifecycleTests(unittest.TestCase):
+    def test_restart_backoff_bounded(self):
+        async def scenario():
+            with tempfile.TemporaryDirectory() as tmp:
+                paths = make_paths(tmp)
+                spawns = []
+
+                async def spawn(command):
+                    spawns.append(command)
+                    return FakeProcess(code=1)
+
+                async def handler(token, message):
+                    return None
+
+                manager = TunnelManager(
+                    paths, "tunnel_x", TOKEN, handler,
+                    restart_delays=(0.01, 0.01), spawn=spawn)
+                await manager.start()
+                await asyncio.wait_for(manager._task, timeout=5)
+                self.assertEqual(len(spawns), 3)  # initial + 2 restarts
+                self.assertEqual(manager.state, "failed")
+                self.assertEqual(manager.restarts, 2)
+                self.assertNotIn(KEY, " ".join(spawns[0]))
+                await manager.stop()
+
+        asyncio.run(scenario())
+
+    def test_stop_terminates_process(self):
+        async def scenario():
+            with tempfile.TemporaryDirectory() as tmp:
+                paths = make_paths(tmp)
+                process = FakeProcess(code=0, hang=True)
+
+                async def spawn(command):
+                    return process
+
+                async def handler(token, message):
+                    return None
+
+                manager = TunnelManager(
+                    paths, "tunnel_x", TOKEN, handler,
+                    restart_delays=(0.01,), spawn=spawn)
+                await manager.start()
+                await asyncio.sleep(0.05)
+                self.assertEqual(manager.state, "running")
+                await manager.stop()
+                self.assertTrue(process.terminated)
+                self.assertEqual(manager.state, "stopped")
+
+        asyncio.run(scenario())
+
+
+if __name__ == "__main__":
+    unittest.main()
