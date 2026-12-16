@@ -4,7 +4,7 @@ Read-only [Model Context Protocol](https://modelcontextprotocol.io/) access to a
 [Moonraker](https://moonraker.readthedocs.io/) 3D printer, as a native Home
 Assistant integration distributed through HACS.
 
-> **Beta 0.1.0-beta.1 — read-only phase.** This integration cannot start,
+> **Beta 0.1.0-beta.2 — read-only phase.** This integration cannot start,
 > pause, resume or cancel prints, upload files, run G-code, switch power or
 > change any printer state. Safe Print write tools are planned for a later
 > phase and do not exist in this version.
@@ -103,7 +103,7 @@ Acceso de solo lectura mediante el
 con [Moonraker](https://moonraker.readthedocs.io/), como integración nativa de
 Home Assistant distribuida por HACS.
 
-> **Beta 0.1.0-beta.1 — fase de solo lectura.** Esta integración no puede
+> **Beta 0.1.0-beta.2 — fase de solo lectura.** Esta integración no puede
 > iniciar, pausar, reanudar ni cancelar impresiones, subir archivos,
 > ejecutar G-code, conmutar la alimentación ni cambiar ningún estado de la
 > impresora. Las herramientas de escritura Safe Print están previstas para

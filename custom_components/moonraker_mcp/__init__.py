@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.config_validation import config_entry_only_config_schema
 
-from .client import MoonrakerClient, MoonrakerError
+from .client import MoonrakerClient, MoonrakerError, read_response_body
 from .const import (
     CONF_MCP_TOKEN,
     CONF_MOONRAKER_API_KEY,
@@ -47,7 +47,9 @@ def _make_transport(hass: HomeAssistant):
                 allow_redirects=False,
                 timeout=ClientTimeout(total=15, connect=5),
             ) as response:
-                raw = await response.content.read(MAX_RESPONSE_BYTES + 1)
+                raw = await read_response_body(
+                    response.content, MAX_RESPONSE_BYTES
+                )
                 return response.status, raw
         except (ClientError, asyncio.TimeoutError) as exc:
             raise MoonrakerError("Moonraker is unreachable") from exc

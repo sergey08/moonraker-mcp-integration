@@ -30,7 +30,7 @@ except ImportError:  # Offline tests import the modules directly
         validate_filename,
     )
 
-    VERSION = "0.1.0-beta.1"
+    VERSION = "0.1.0-beta.2"
 
 KLIPPY_STATES = ("ready", "startup", "shutdown", "error", "disconnected")
 PRINT_STATES = ("standby", "printing", "paused", "complete", "cancelled", "error")
@@ -448,7 +448,12 @@ async def tool_history_totals(client, arguments):
 
 async def tool_sensors_list(client, arguments):
     _no_args(arguments)
-    data = await client.get_result("/machine/sensors/list")
+    data = await client.get_result(
+        "/machine/sensors/list",
+        not_found_message=(
+            "Moonraker sensors component is not available on this printer"
+        ),
+    )
     sensors = data.get("sensors") if isinstance(data, dict) else None
     if not isinstance(sensors, dict) or len(sensors) > 100:
         raise MoonrakerError("Unexpected sensors response")
@@ -475,7 +480,12 @@ def _sensor_argument(arguments):
 
 async def tool_sensors_info(client, arguments):
     sensor = _sensor_argument(arguments)
-    data = await client.get_result("/machine/sensors/info", {"sensor": sensor})
+    data = await client.get_result(
+        "/machine/sensors/info", {"sensor": sensor},
+        not_found_message=(
+            "Moonraker sensors component is not available on this printer"
+        ),
+    )
     if not isinstance(data, dict):
         raise MoonrakerError("Unexpected sensor info response")
     return {
@@ -489,7 +499,11 @@ async def tool_sensors_info(client, arguments):
 async def tool_sensors_measurements(client, arguments):
     sensor = _sensor_argument(arguments)
     data = await client.get_result(
-        "/machine/sensors/measurements", {"sensor": sensor}, max_bytes=256 * 1024
+        "/machine/sensors/measurements", {"sensor": sensor},
+        max_bytes=256 * 1024,
+        not_found_message=(
+            "Moonraker sensors component is not available on this printer"
+        ),
     )
     if not isinstance(data, dict):
         raise MoonrakerError("Unexpected sensor measurements response")
@@ -571,7 +585,12 @@ async def tool_spoolman_inventory(client, arguments):
 
 async def tool_power_status(client, arguments):
     _no_args(arguments)
-    data = await client.get_result("/machine/device_power/devices")
+    data = await client.get_result(
+        "/machine/device_power/devices",
+        not_found_message=(
+            "Moonraker power component is not available on this printer"
+        ),
+    )
     devices = data.get("devices") if isinstance(data, dict) else None
     if not isinstance(devices, list) or len(devices) > 100:
         raise MoonrakerError("Unexpected power devices response")

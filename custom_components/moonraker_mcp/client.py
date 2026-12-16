@@ -14,10 +14,28 @@ import urllib.parse
 
 MAX_RESPONSE_BYTES = 1024 * 1024
 MAX_PREVIEW_BYTES = 16 * 1024
+_CHUNK_BYTES = 64 * 1024
 
 
 class MoonrakerError(ValueError):
     """Safe, user-facing Moonraker access error (no URLs or secrets)."""
+
+
+async def read_response_body(content, max_bytes=MAX_RESPONSE_BYTES):
+    """Read an aiohttp response body fully, bounded and fail-closed.
+
+    ``StreamReader.read(n)`` may return a partial chunk before EOF, so
+    accumulate ``iter_chunked`` until the stream ends. Responses over
+    ``max_bytes`` are rejected without buffering beyond the cap.
+    """
+    chunks = []
+    total = 0
+    async for chunk in content.iter_chunked(_CHUNK_BYTES):
+        total += len(chunk)
+        if total > max_bytes:
+            raise MoonrakerError("Moonraker response too large")
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def validate_base_url(base_url):
@@ -125,7 +143,10 @@ class MoonrakerClient:
             headers["X-Api-Key"] = self._api_key
         return headers
 
-    async def _request(self, method, path, body=None, max_bytes=MAX_RESPONSE_BYTES):
+    async def _request(
+        self, method, path, body=None, max_bytes=MAX_RESPONSE_BYTES,
+        not_found_message=None,
+    ):
         url = self.base_url + path
         headers = self._headers("application/json" if body is not None else None)
         try:
@@ -136,17 +157,25 @@ class MoonrakerClient:
             raise MoonrakerError("Moonraker is unreachable") from exc
         if status in (401, 403):
             raise MoonrakerError("Moonraker rejected the authentication")
+        if status == 404 and not_found_message:
+            raise MoonrakerError(not_found_message)
         if status != 200:
             raise MoonrakerError("Moonraker returned an HTTP error")
         if len(raw) > max_bytes:
             raise MoonrakerError("Moonraker response too large")
         return raw
 
-    async def get_result(self, path, params=None, max_bytes=MAX_RESPONSE_BYTES):
+    async def get_result(
+        self, path, params=None, max_bytes=MAX_RESPONSE_BYTES,
+        not_found_message=None,
+    ):
         """GET a fixed Moonraker path and return its ``result`` payload."""
         if params:
             path = path + "?" + urllib.parse.urlencode(params)
-        raw = await self._request("GET", path, max_bytes=max_bytes)
+        raw = await self._request(
+            "GET", path, max_bytes=max_bytes,
+            not_found_message=not_found_message,
+        )
         try:
             data = json.loads(raw)
         except (ValueError, UnicodeError) as exc:

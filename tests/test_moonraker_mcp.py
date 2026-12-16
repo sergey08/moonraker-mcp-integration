@@ -20,7 +20,13 @@ sys.path.insert(
     ),
 )
 
-from client import MoonrakerClient, MoonrakerError, validate_base_url, validate_filename
+from client import (
+    MoonrakerClient,
+    MoonrakerError,
+    read_response_body,
+    validate_base_url,
+    validate_filename,
+)
 from policy import OPTIONAL_PROFILES, PolicyError, allowed_tools, authorize_call
 from protocol import handle_message
 from tools import TOOLS, normalize_filament_slots, normalize_print_status
@@ -62,6 +68,37 @@ SERVER_INFO = {
         "warnings": ["secret-ish diagnostic"],
     }
 }
+
+
+class ChunkedContent:
+    """aiohttp StreamReader stand-in yielding preset chunks."""
+
+    def __init__(self, chunks):
+        self.chunks = chunks
+
+    async def iter_chunked(self, size):
+        for chunk in self.chunks:
+            yield chunk
+
+
+class TransportTests(unittest.TestCase):
+    def test_read_response_body_accumulates_chunks(self):
+        payload = json.dumps(SERVER_INFO).encode()
+        chunks = [payload[:5], payload[5:40], payload[40:]]
+        raw = run(read_response_body(ChunkedContent(chunks)))
+        self.assertEqual(raw, payload)
+        self.assertEqual(json.loads(raw), SERVER_INFO)
+
+    def test_read_response_body_rejects_oversize(self):
+        with self.assertRaises(MoonrakerError):
+            run(read_response_body(ChunkedContent([b"x" * 8, b"y" * 8]), 10))
+
+    def test_sensors_and_power_404_explain_unavailable(self):
+        client, _ = make_client({})
+        with self.assertRaisesRegex(MoonrakerError, "sensors component"):
+            run(TOOLS["moonraker_sensors_list"]["handler"](client, {}))
+        with self.assertRaisesRegex(MoonrakerError, "power component"):
+            run(TOOLS["moonraker_power_status"]["handler"](client, {}))
 
 
 class PolicyTests(unittest.TestCase):

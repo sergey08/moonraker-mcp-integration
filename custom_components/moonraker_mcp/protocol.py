@@ -18,7 +18,7 @@ except ImportError:  # Offline tests
     from policy import PolicyError, authorize_call
     from tools import TOOLS, public_definitions
 
-    VERSION = "0.1.0-beta.1"
+    VERSION = "0.1.0-beta.2"
 
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-03-26", "2025-06-18")
 # A newer client may propose 2025-11-25 during initialize; negotiate back
