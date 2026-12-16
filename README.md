@@ -5,11 +5,15 @@
 Assistant integration distributed through HACS. Read-only by default, with
 opt-in Safe Print write tools.
 
-> **Stable 0.2.0 — read-only phase A + Safe Print phase B.** All 31 tools
+> **Stable 0.2.1 — read-only phase A + Safe Print phase B.** All 31 tools
 > are included: 23 read-only tools and 8 Safe Print write tools. Write
 > tools stay hidden and denied until you enable the master switch **and**
 > each individual permission in the integration options. There is still
 > no arbitrary G-code execution, power switching or file deletion.
+>
+> 0.2.1 is a packaging-only release: HACS now installs from the
+> `moonraker_mcp.zip` release asset, so real version numbers are shown
+> instead of commit hashes. No functional changes.
 
 ## Features
 
@@ -151,12 +155,16 @@ con [Moonraker](https://moonraker.readthedocs.io/), como integración nativa de
 Home Assistant distribuida por HACS. Solo lectura por defecto, con
 herramientas de escritura Safe Print opcionales.
 
-> **Estable 0.2.0 — fase A de solo lectura + fase B Safe Print.** Incluye
+> **Estable 0.2.1 — fase A de solo lectura + fase B Safe Print.** Incluye
 > las 31 herramientas: 23 de solo lectura y 8 de escritura Safe Print.
 > Las de escritura quedan ocultas y denegadas hasta que actives el
 > interruptor maestro **y** cada permiso individual en las opciones de la
 > integración. Sigue sin haber ejecución arbitraria de G-code, conmutación
 > de alimentación ni borrado de archivos.
+>
+> La 0.2.1 es solo de empaquetado: HACS instala ahora desde el activo
+> `moonraker_mcp.zip` de la release, así se ven los números de versión
+> reales en vez de hashes de commit. Sin cambios funcionales.
 
 ## Características
 

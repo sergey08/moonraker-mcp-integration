@@ -413,5 +413,24 @@ class ProtocolTests(unittest.TestCase):
         self.assertIsNone(response)
 
 
+class PackagingTests(unittest.TestCase):
+    """HACS must show real versions: zip_release asset, matching versions."""
+
+    def test_hacs_zip_release_packaging(self):
+        root = Path(__file__).resolve().parents[1]
+        hacs = json.loads((root / "hacs.json").read_text(encoding="utf-8"))
+        self.assertIs(hacs["zip_release"], True)
+        self.assertEqual(hacs["filename"], "moonraker_mcp.zip")
+        manifest = json.loads(
+            (root / "custom_components/moonraker_mcp/manifest.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(manifest["domain"], "moonraker_mcp")
+        from const import VERSION
+
+        self.assertEqual(manifest["version"], VERSION)
+
+
 if __name__ == "__main__":
     unittest.main()
