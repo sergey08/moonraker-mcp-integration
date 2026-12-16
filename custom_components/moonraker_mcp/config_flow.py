@@ -4,7 +4,6 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
-    BooleanSelector,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -19,11 +18,19 @@ from .const import (
     CONF_MOONRAKER_API_KEY,
     CONF_MOONRAKER_URL,
     CONF_PROFILES,
+    CONF_SAFE_PRINT_PERMISSIONS,
     DEFAULT_MOONRAKER_URL,
     DOMAIN,
     WRITE_PERMISSION_KEYS,
 )
-from .policy import PROFILE_NAMES, allowed_tools, write_tools_for
+from .policy import (
+    PROFILE_NAMES,
+    allowed_tools,
+    resolve_write_permissions,
+    selection_from_write_permissions,
+    write_permissions_from_selection,
+    write_tools_for,
+)
 
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 PROFILES_SELECTOR = SelectSelector(
@@ -35,7 +42,17 @@ PROFILES_SELECTOR = SelectSelector(
     )
 )
 MIN_TOKEN_LENGTH = 32
-BOOLEAN = BooleanSelector()
+# Same checkbox list rendering as the read-only profiles. Boolean
+# selectors render as toggles in HA, so Safe Print permissions are a
+# multi-select; stored booleans are migrated on read (see policy.py).
+SAFE_PRINT_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=list(WRITE_PERMISSION_KEYS),
+        multiple=True,
+        mode=SelectSelectorMode.LIST,
+        translation_key="safe_print_permissions",
+    )
+)
 
 
 def _validate(values):
@@ -51,19 +68,35 @@ def _validate(values):
     except ValueError:
         return "invalid_profiles"
     try:
-        write_tools_for(
-            {key: values.get(key, False) for key in WRITE_PERMISSION_KEYS}
-        )
+        write_tools_for(resolve_write_permissions(values))
     except ValueError:
         return "invalid_write_permissions"
     return None
 
 
 def _write_schema_fields(current):
-    """Safe Print switches, all off unless explicitly enabled."""
+    """Safe Print checkbox list, all off unless explicitly enabled."""
+    try:
+        selection = selection_from_write_permissions(
+            resolve_write_permissions(current)
+        )
+    except ValueError:
+        selection = []
     return {
-        vol.Optional(key, default=bool(current.get(key, False))): BOOLEAN
-        for key in WRITE_PERMISSION_KEYS
+        vol.Optional(
+            CONF_SAFE_PRINT_PERMISSIONS, default=selection
+        ): SAFE_PRINT_SELECTOR
+    }
+
+
+def _write_values(selection):
+    """Selection plus derived booleans, kept for downgrade compatibility."""
+    permissions = write_permissions_from_selection(selection)
+    return {
+        CONF_SAFE_PRINT_PERMISSIONS: selection_from_write_permissions(
+            permissions
+        ),
+        **permissions,
     }
 
 
@@ -84,10 +117,9 @@ class MoonrakerMCPConfigFlow(ConfigFlow, domain=DOMAIN):
                 ).strip(),
                 CONF_MCP_TOKEN: user_input[CONF_MCP_TOKEN].strip(),
                 CONF_PROFILES: user_input.get(CONF_PROFILES, []),
-                **{
-                    key: bool(user_input.get(key, False))
-                    for key in WRITE_PERMISSION_KEYS
-                },
+                **_write_values(
+                    user_input.get(CONF_SAFE_PRINT_PERMISSIONS, [])
+                ),
             }
             error = _validate(values)
             if error is None:
@@ -182,17 +214,20 @@ class MoonrakerMCPOptionsFlow(OptionsFlow):
         current = {**self.config_entry.data, **self.config_entry.options}
         if user_input is not None:
             profiles = user_input.get(CONF_PROFILES, [])
+            write_values = _write_values(
+                user_input.get(CONF_SAFE_PRINT_PERMISSIONS, [])
+            )
             write_permissions = {
-                key: bool(user_input.get(key, False))
-                for key in WRITE_PERMISSION_KEYS
+                key: write_values[key] for key in WRITE_PERMISSION_KEYS
             }
             try:
                 allowed_tools(profiles, write_permissions)
             except ValueError:
                 return self.async_show_form(
                     step_id="init",
-                    data_schema=self._schema({**current, **write_permissions,
-                                               CONF_PROFILES: profiles}),
+                    data_schema=self._schema(
+                        {**current, **write_values, CONF_PROFILES: profiles}
+                    ),
                     errors={"base": "invalid_profiles"},
                 )
             # Preserve any other stored options instead of replacing
@@ -200,7 +235,7 @@ class MoonrakerMCPOptionsFlow(OptionsFlow):
             data = {
                 **self.config_entry.options,
                 CONF_PROFILES: profiles,
-                **write_permissions,
+                **write_values,
             }
             return self.async_create_entry(title="", data=data)
         return self.async_show_form(

@@ -86,6 +86,44 @@ WRITE_TOOLS = frozenset().union(*WRITE_PERMISSIONS.values()) | {
 }
 
 
+WRITE_SELECTION_KEY = "safe_print_permissions"
+
+
+def write_permissions_from_selection(selection):
+    """Map the checkbox multi-select to permission booleans, fail-closed."""
+    if selection is None:
+        selection = []
+    if not isinstance(selection, (list, tuple)):
+        raise PolicyError("Unknown write permission")
+    selected = set()
+    for key in selection:
+        if key not in WRITE_PERMISSION_KEYS:
+            raise PolicyError("Unknown write permission")
+        selected.add(key)
+    return {key: key in selected for key in WRITE_PERMISSION_KEYS}
+
+
+def selection_from_write_permissions(write_permissions):
+    """Checkbox selection for stored permission booleans (migration)."""
+    if not write_permissions:
+        return []
+    return [
+        key for key in WRITE_PERMISSION_KEYS if write_permissions.get(key) is True
+    ]
+
+
+def resolve_write_permissions(data):
+    """Permissions from entry data/options, new selection or legacy booleans.
+
+    The checkbox selection wins when present; entries saved before it
+    keep their boolean switches. Unknown values fail closed via
+    :func:`write_tools_for` validation of the boolean mapping.
+    """
+    if WRITE_SELECTION_KEY in data:
+        return write_permissions_from_selection(data[WRITE_SELECTION_KEY])
+    return {key: data.get(key, False) for key in WRITE_PERMISSION_KEYS}
+
+
 class PolicyError(ValueError):
     """Raised when a tool or profile is not permitted."""
 

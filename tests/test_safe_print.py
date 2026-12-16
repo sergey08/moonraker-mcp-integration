@@ -25,7 +25,15 @@ sys.path.insert(
 )
 
 from client import MoonrakerClient, MoonrakerError
-from policy import PolicyError, allowed_tools, authorize_call, write_tools_for
+from policy import (
+    PolicyError,
+    allowed_tools,
+    authorize_call,
+    resolve_write_permissions,
+    selection_from_write_permissions,
+    write_permissions_from_selection,
+    write_tools_for,
+)
 from protocol import handle_message
 from safe_print import (
     OperationJournal,
@@ -191,6 +199,38 @@ class PolicyWriteTests(unittest.TestCase):
         ):
             with self.assertRaises(PolicyError):
                 write_tools_for(bad)
+
+    def test_checkbox_selection_round_trip(self):
+        selection = ["enable_write_actions", "allow_print_pause"]
+        perms = write_permissions_from_selection(selection)
+        self.assertTrue(perms["enable_write_actions"])
+        self.assertTrue(perms["allow_print_pause"])
+        self.assertFalse(perms["allow_print_start"])
+        self.assertEqual(selection_from_write_permissions(perms), selection)
+        self.assertEqual(len(write_tools_for(perms)), 2)
+
+    def test_legacy_boolean_options_migrate(self):
+        legacy = {"enable_write_actions": True, "allow_gcode_upload": True}
+        perms = resolve_write_permissions(legacy)
+        self.assertEqual(
+            selection_from_write_permissions(perms),
+            ["enable_write_actions", "allow_gcode_upload"],
+        )
+        self.assertEqual(len(write_tools_for(perms)), 3)
+        # New selection wins over stale booleans, including empty = off.
+        self.assertEqual(
+            write_tools_for(
+                resolve_write_permissions(
+                    {**legacy, "safe_print_permissions": []}
+                )
+            ),
+            frozenset(),
+        )
+
+    def test_unknown_selection_fails_closed(self):
+        for bad in (["allow_everything"], "enable_write_actions", [True]):
+            with self.assertRaises(PolicyError):
+                write_permissions_from_selection(bad)
 
     def test_write_annotations_are_not_read_only(self):
         for name in write_tools_for(ALL_WRITE):
@@ -597,7 +637,7 @@ class ProtocolWriteTests(unittest.TestCase):
             output = run(TOOLS["moonraker_mcp_version"]["handler"](
                 client, {}, context
             ))
-            self.assertEqual(output["integration_version"], "0.2.1")
+            self.assertEqual(output["integration_version"], "0.2.2")
             self.assertFalse(output["read_only"])
             self.assertTrue(output["safe_print_enabled"])
             output = run(TOOLS["moonraker_mcp_version"]["handler"](client, {}))

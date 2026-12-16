@@ -1,1 +1,85 @@
-{"config":{"abort":{"reconfigure_successful":"Moonraker MCP was reconfigured.","single_instance_allowed":"Moonraker MCP is already configured."},"error":{"invalid_auth":"Moonraker rejected the API key.","invalid_profiles":"Select only known read-only profiles.","invalid_url":"Enter the Moonraker origin (scheme, host and port only), without credentials, path or query.","token_too_short":"The MCP Bearer token must be at least 32 characters.","invalid_write_permissions":"Safe Print permissions must be on/off switches."},"step":{"reconfigure":{"data":{"mcp_token":"New MCP Bearer token (optional)","moonraker_api_key":"New Moonraker API key (optional)","moonraker_url":"Moonraker URL"},"description":"Leave a secret blank to keep its stored value. Secrets are never shown.","title":"Reconfigure Moonraker MCP"},"user":{"data":{"mcp_token":"MCP Bearer token (32 characters or more)","moonraker_api_key":"Moonraker API key (optional)","moonraker_url":"Moonraker URL","profiles":"Optional read-only profiles","enable_write_actions":"Safe Print: master write switch","allow_print_start":"Safe Print: allow starting prints","allow_print_pause":"Safe Print: allow pausing prints","allow_print_resume":"Safe Print: allow resuming prints","allow_print_cancel":"Safe Print: allow cancelling prints","allow_gcode_upload":"Safe Print: allow staged G-code upload (never prints)"},"description":"MCP access to your Moonraker printer. Read-only profiles and every Safe Print write switch stay off unless you enable them; write tools also need the master switch plus their individual permission. Use a Bearer token of at least 32 characters and keep it secret.","title":"Moonraker MCP configuration"}}},"options":{"error":{"invalid_profiles":"Select only known read-only profiles.","invalid_write_permissions":"Safe Print permissions must be on/off switches."},"step":{"init":{"data":{"profiles":"Optional read-only profiles","enable_write_actions":"Safe Print: master write switch","allow_print_start":"Safe Print: allow starting prints","allow_print_pause":"Safe Print: allow pausing prints","allow_print_resume":"Safe Print: allow resuming prints","allow_print_cancel":"Safe Print: allow cancelling prints","allow_gcode_upload":"Safe Print: allow staged G-code upload (never prints)"},"description":"Optional read-only profiles and Safe Print write permissions. The five base tools are always available. Write tools stay hidden unless the master switch and their individual permission are both on; anyone holding the MCP token could then change printer state, so enable only what you need.","title":"Moonraker MCP profiles and Safe Print"}}},"selector":{"profiles":{"options":{"files":"G-code files","history":"Print history","jobqueue":"Job queue","objects":"Klipper objects","power":"Power device status","sensors":"Additional sensors","spoolman":"Spoolman","u1_status":"Snapmaker U1 status"}}}}
+{
+  "config": {
+    "abort": {
+      "reconfigure_successful": "Moonraker MCP was reconfigured.",
+      "single_instance_allowed": "Moonraker MCP is already configured."
+    },
+    "error": {
+      "invalid_auth": "Moonraker rejected the API key.",
+      "invalid_profiles": "Select only known read-only profiles.",
+      "invalid_url": "Enter the Moonraker origin (scheme, host and port only), without credentials, path or query.",
+      "token_too_short": "The MCP Bearer token must be at least 32 characters.",
+      "invalid_write_permissions": "Select only known Safe Print permissions."
+    },
+    "step": {
+      "reconfigure": {
+        "data": {
+          "mcp_token": "New MCP Bearer token (optional)",
+          "moonraker_api_key": "New Moonraker API key (optional)",
+          "moonraker_url": "Moonraker URL"
+        },
+        "description": "Leave a secret blank to keep its stored value. Secrets are never shown.",
+        "title": "Reconfigure Moonraker MCP"
+      },
+      "user": {
+        "data": {
+          "mcp_token": "MCP Bearer token (32 characters or more)",
+          "moonraker_api_key": "Moonraker API key (optional)",
+          "moonraker_url": "Moonraker URL",
+          "profiles": "Optional read-only profiles",
+          "safe_print_permissions": "Safe Print write permissions"
+        },
+        "description": "MCP access to your Moonraker printer. Read-only profiles and every Safe Print write switch stay off unless you enable them; write tools also need the master switch plus their individual permission. Use a Bearer token of at least 32 characters and keep it secret.",
+        "title": "Moonraker MCP configuration",
+        "data_description": {
+          "profiles": "Optional read-only tool groups. The five base tools are always available; tick only the extra data you want MCP clients to see.",
+          "safe_print_permissions": "Tick the master switch and each action you want to allow. Write tools stay hidden and denied unless both are ticked; anyone holding the MCP token could then change printer state, so enable only what you need."
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "invalid_profiles": "Select only known read-only profiles.",
+      "invalid_write_permissions": "Select only known Safe Print permissions."
+    },
+    "step": {
+      "init": {
+        "data": {
+          "profiles": "Optional read-only profiles",
+          "safe_print_permissions": "Safe Print write permissions"
+        },
+        "description": "Optional read-only profiles and Safe Print write permissions. The five base tools are always available. Write tools stay hidden unless the master switch and their individual permission are both on; anyone holding the MCP token could then change printer state, so enable only what you need.",
+        "title": "Moonraker MCP profiles and Safe Print",
+        "data_description": {
+          "profiles": "Optional read-only tool groups. The five base tools are always available; tick only the extra data you want MCP clients to see.",
+          "safe_print_permissions": "Tick the master switch and each action you want to allow. Write tools stay hidden and denied unless both are ticked; anyone holding the MCP token could then change printer state, so enable only what you need."
+        }
+      }
+    }
+  },
+  "selector": {
+    "profiles": {
+      "options": {
+        "files": "G-code files",
+        "history": "Print history",
+        "jobqueue": "Job queue",
+        "objects": "Klipper objects",
+        "power": "Power device status",
+        "sensors": "Additional sensors",
+        "spoolman": "Spoolman",
+        "u1_status": "Snapmaker U1 status"
+      }
+    },
+    "safe_print_permissions": {
+      "options": {
+        "enable_write_actions": "Master write switch (required for any Safe Print tool)",
+        "allow_print_start": "Allow starting prints",
+        "allow_print_pause": "Allow pausing prints",
+        "allow_print_resume": "Allow resuming prints",
+        "allow_print_cancel": "Allow cancelling prints",
+        "allow_gcode_upload": "Allow staged G-code upload (never prints)"
+      }
+    }
+  }
+}

@@ -1,12 +1,13 @@
 """Constants for Moonraker MCP."""
 
 DOMAIN = "moonraker_mcp"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 
 CONF_MOONRAKER_URL = "moonraker_url"
 CONF_MOONRAKER_API_KEY = "moonraker_api_key"
 CONF_MCP_TOKEN = "mcp_token"
 CONF_PROFILES = "profiles"
+CONF_SAFE_PRINT_PERMISSIONS = "safe_print_permissions"
 
 # Safe Print write permissions (phase B). Every switch defaults to
 # False; the individual permissions only take effect together with the

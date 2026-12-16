@@ -5,15 +5,17 @@
 Assistant integration distributed through HACS. Read-only by default, with
 opt-in Safe Print write tools.
 
-> **Stable 0.2.1 — read-only phase A + Safe Print phase B.** All 31 tools
+> **Stable 0.2.2 — read-only phase A + Safe Print phase B.** All 31 tools
 > are included: 23 read-only tools and 8 Safe Print write tools. Write
 > tools stay hidden and denied until you enable the master switch **and**
 > each individual permission in the integration options. There is still
 > no arbitrary G-code execution, power switching or file deletion.
 >
-> 0.2.1 is a packaging-only release: HACS now installs from the
-> `moonraker_mcp.zip` release asset, so real version numbers are shown
-> instead of commit hashes. No functional changes.
+> 0.2.2 polishes the options form: Safe Print permissions are now a
+> checkbox list like the read-only profiles, with descriptions in the
+> form. Existing entries keep their permissions. HACS installs from
+> the `moonraker_mcp.zip` release asset, so real version numbers are
+> shown instead of commit hashes.
 
 ## Features
 
@@ -36,20 +38,30 @@ opt-in Safe Print write tools.
 - Pure Python, no bundled or downloaded binaries, no extra requirements.
   Works on Home Assistant OS, Supervised, Container and Core.
 
-## Installation
+## Installation (Marketplace / HACS)
 
-### HACS (custom repository)
+Install it from the Home Assistant **Marketplace (HACS)** — that is the
+supported route, with updates and real version numbers:
 
-1. In HACS, open the three-dot menu → **Custom repositories**.
-2. Add `https://github.com/sergey08/moonraker-mcp-integration` with category
-   **Integration**.
-3. Install **Moonraker MCP**, then restart Home Assistant.
-4. Go to **Settings → Devices & services → Add integration → Moonraker MCP**.
+1. Open **Marketplace / HACS** in Home Assistant and search for
+   **Moonraker MCP**. If it does not appear yet (submission to the HACS
+   default catalogue is under review,
+   [hacs/default#16579](https://github.com/hacs/default/pull/16579)), add
+   it first as a custom repository: three-dot menu → **Custom
+   repositories** → `https://github.com/sergey08/moonraker-mcp-integration`,
+   category **Integration**.
+2. Open **Moonraker MCP** and press **Download**.
+3. Restart Home Assistant when prompted.
+4. Go to **Settings → Devices & services → Add integration → Moonraker
+   MCP** and complete the configuration below.
 
-### Manual
+Updates then arrive through Marketplace/HACS like any other integration.
+
+### Manual (not recommended)
 
 Copy `custom_components/moonraker_mcp` into your Home Assistant
-`config/custom_components/` directory and restart Home Assistant.
+`config/custom_components/` directory and restart Home Assistant. You
+lose Marketplace updates and version tracking.
 
 ## Configuration
 
@@ -62,10 +74,11 @@ Copy `custom_components/moonraker_mcp` into your Home Assistant
   They can be changed later under the integration's **Configure** options;
   URL and secrets can be changed with **Reconfigure** (blank keeps the
   stored secret).
-- **Safe Print switches**: a master switch plus one permission per action
-  (start, pause, resume, cancel, G-code upload), all off by default. A
-  write tool is only exposed when the master switch and its permission are
-  both on.
+- **Safe Print write permissions**: a checkbox list, like the profiles —
+  tick the master switch plus each action you allow (start, pause,
+  resume, cancel, G-code upload). Nothing is ticked by default, and a
+  write tool is only exposed when the master switch and its permission
+  are both ticked.
 
 The printer may be off during setup; only an authentication rejection
 blocks configuration.
@@ -120,6 +133,35 @@ the client.
 Confirmation phrases are not proof of consent: MCP clients must still
 obtain explicit human approval before calling a write tool.
 
+## Tools at a glance
+
+| Group | Tools | Default |
+| --- | --- | --- |
+| Base | `moonraker_mcp_version`, `moonraker_server_info`, `moonraker_printer_info`, `moonraker_temperature_store`, `moonraker_connection_status` | Always on |
+| Profiles | job queue, G-code files (list/metadata/preview), Klipper objects, print history, sensors, Spoolman, power, Snapmaker U1 status | Off, tick in options |
+| Safe Print | `moonraker_safe_print_start/pause/resume/cancel`, `moonraker_safe_print_operation_status`, `moonraker_safe_gcode_stage_chunk/abort_stage/upload` | Off, master + permission |
+
+## Known limitations
+
+- **Snapmaker U1 fork:** the `sensors` and `power` profiles return
+  “component not available on this printer” because the U1 firmware does
+  not expose those Moonraker components. Everything else was validated
+  live on a U1.
+- **Resume acknowledgement:** on the U1, resume physically resumes but
+  Moonraker's acknowledgement can be slow, so the result is honestly
+  reported as `outcome: unconfirmed`. Check the printer state instead of
+  retrying.
+- One printer per Home Assistant instance, and no arbitrary G-code
+  execution, power switching or file deletion, by design.
+
+## Migrating from the add-on
+
+Moonraker MCP used to be a Home Assistant add-on (application). It is
+retired: install this integration from Marketplace/HACS instead, stop
+and uninstall the add-on, and point your MCP clients at the integration
+endpoint with a fresh Bearer token. Safe Print permissions, profiles
+and the journal do not carry over; tick what you need in the options.
+
 ## Security notes
 
 - Read-only unless you opt in: with every Safe Print switch off there is
@@ -155,16 +197,19 @@ con [Moonraker](https://moonraker.readthedocs.io/), como integración nativa de
 Home Assistant distribuida por HACS. Solo lectura por defecto, con
 herramientas de escritura Safe Print opcionales.
 
-> **Estable 0.2.1 — fase A de solo lectura + fase B Safe Print.** Incluye
+> **Estable 0.2.2 — fase A de solo lectura + fase B Safe Print.** Incluye
 > las 31 herramientas: 23 de solo lectura y 8 de escritura Safe Print.
 > Las de escritura quedan ocultas y denegadas hasta que actives el
 > interruptor maestro **y** cada permiso individual en las opciones de la
 > integración. Sigue sin haber ejecución arbitraria de G-code, conmutación
 > de alimentación ni borrado de archivos.
 >
-> La 0.2.1 es solo de empaquetado: HACS instala ahora desde el activo
-> `moonraker_mcp.zip` de la release, así se ven los números de versión
-> reales en vez de hashes de commit. Sin cambios funcionales.
+> La 0.2.2 pule el formulario de opciones: los permisos Safe Print son
+> ahora una lista de casillas como los perfiles de solo lectura, con
+> descripciones en el formulario. Las entradas existentes conservan
+> sus permisos. HACS instala desde el activo `moonraker_mcp.zip` de la
+> release, así se ven los números de versión reales en vez de hashes
+> de commit.
 
 ## Características
 
@@ -191,21 +236,33 @@ herramientas de escritura Safe Print opcionales.
 - Python puro, sin binarios empaquetados ni descargados y sin requisitos
   extra. Funciona en Home Assistant OS, Supervised, Container y Core.
 
-## Instalación
+## Instalación (Marketplace / HACS)
 
-### HACS (repositorio personalizado)
+Instálala desde el **Marketplace (HACS)** de Home Assistant: es la vía
+soportada, con actualizaciones y números de versión reales:
 
-1. En HACS, abre el menú de tres puntos → **Repositorios personalizados**.
-2. Añade `https://github.com/sergey08/moonraker-mcp-integration` con
-   categoría **Integración**.
-3. Instala **Moonraker MCP** y reinicia Home Assistant.
+1. Abre **Marketplace / HACS** en Home Assistant y busca **Moonraker
+   MCP**. Si aún no aparece (el envío al catálogo por defecto de HACS
+   está en revisión,
+   [hacs/default#16579](https://github.com/hacs/default/pull/16579)),
+   añádela antes como repositorio personalizado: menú de tres puntos →
+   **Repositorios personalizados** →
+   `https://github.com/sergey08/moonraker-mcp-integration`, categoría
+   **Integración**.
+2. Abre **Moonraker MCP** y pulsa **Descargar**.
+3. Reinicia Home Assistant cuando lo pida.
 4. Ve a **Ajustes → Dispositivos y servicios → Añadir integración →
-   Moonraker MCP**.
+   Moonraker MCP** y completa la configuración siguiente.
 
-### Manual
+Las actualizaciones llegan después por Marketplace/HACS como cualquier
+otra integración.
+
+### Manual (no recomendado)
 
 Copia `custom_components/moonraker_mcp` en el directorio
-`config/custom_components/` de tu Home Assistant y reinicia Home Assistant.
+`config/custom_components/` de tu Home Assistant y reinicia Home
+Assistant. Pierdes las actualizaciones y el seguimiento de versiones de
+Marketplace.
 
 ## Configuración
 
@@ -219,10 +276,11 @@ Copia `custom_components/moonraker_mcp` en el directorio
   exponer. Se pueden cambiar después en las opciones **Configurar** de la
   integración; la URL y los secretos se cambian con **Reconfigurar** (en
   blanco conserva el secreto guardado).
-- **Interruptores Safe Print**: un interruptor maestro más un permiso por
-  acción (iniciar, pausar, reanudar, cancelar, subir G-code), todos
-  apagados por defecto. Una herramienta de escritura solo se expone cuando
-  el maestro y su permiso están activados.
+- **Permisos de escritura Safe Print**: una lista de casillas, como los
+  perfiles: marca el interruptor maestro y cada acción que permitas
+  (iniciar, pausar, reanudar, cancelar, subir G-code). Nada viene
+  marcado por defecto y una herramienta de escritura solo se expone
+  cuando el maestro y su permiso están marcados.
 
 La impresora puede estar apagada durante la configuración; solo un rechazo
 de autenticación bloquea el alta.
@@ -279,6 +337,37 @@ herramienta no existe para el cliente.
 Las frases de confirmación no prueban consentimiento: los clientes MCP
 deben obtener aprobación humana explícita antes de llamar a una
 herramienta de escritura.
+
+## Herramientas de un vistazo
+
+| Grupo | Herramientas | Por defecto |
+| --- | --- | --- |
+| Base | `moonraker_mcp_version`, `moonraker_server_info`, `moonraker_printer_info`, `moonraker_temperature_store`, `moonraker_connection_status` | Siempre |
+| Perfiles | cola de trabajos, archivos G-code (lista/metadatos/vista previa), objetos Klipper, historial, sensores, Spoolman, alimentación, estado Snapmaker U1 | Apagados, marcar en opciones |
+| Safe Print | `moonraker_safe_print_start/pause/resume/cancel`, `moonraker_safe_print_operation_status`, `moonraker_safe_gcode_stage_chunk/abort_stage/upload` | Apagado, maestro + permiso |
+
+## Limitaciones conocidas
+
+- **Fork Snapmaker U1:** los perfiles `sensors` y `power` devuelven
+  «componente no disponible en esta impresora» porque el firmware de la
+  U1 no expone esos componentes de Moonraker. Todo lo demás se validó
+  en real en una U1.
+- **Confirmación de reanudar:** en la U1, reanudar reanuda físicamente
+  pero la confirmación de Moonraker puede tardar, así que el resultado
+  se informa honestamente como `outcome: unconfirmed`. Comprueba el
+  estado de la impresora en vez de reintentar.
+- Una impresora por instancia de Home Assistant, y sin ejecución
+  arbitraria de G-code, conmutación de alimentación ni borrado de
+  archivos, por diseño.
+
+## Migrar desde la aplicación
+
+Moonraker MCP era antes una aplicación (add-on) de Home Assistant. Está
+retirada: instala esta integración desde Marketplace/HACS, para y
+desinstala la aplicación, y apunta tus clientes MCP al endpoint de la
+integración con un token Bearer nuevo. Los permisos Safe Print, los
+perfiles y el journal no se trasladan; marca lo que necesites en las
+opciones.
 
 ## Notas de seguridad
 

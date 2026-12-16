@@ -22,10 +22,9 @@ from .const import (
     CONF_MOONRAKER_URL,
     CONF_PROFILES,
     DOMAIN,
-    WRITE_PERMISSION_KEYS,
 )
 from .http import MCPView
-from .policy import allowed_tools, write_tools_for
+from .policy import allowed_tools, resolve_write_permissions, write_tools_for
 from .safe_print import (
     OperationJournal,
     SafePrintContext,
@@ -103,9 +102,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         data[CONF_MOONRAKER_URL],
         data.get(CONF_MOONRAKER_API_KEY, ""),
     )
-    write_permissions = {
-        key: data.get(key, False) for key in WRITE_PERMISSION_KEYS
-    }
+    write_permissions = resolve_write_permissions(data)
     allowed = allowed_tools(data.get(CONF_PROFILES, []), write_permissions)
     write_enabled = bool(write_tools_for(write_permissions))
     storage_dir = Path(hass.config.path(".storage", DOMAIN))
