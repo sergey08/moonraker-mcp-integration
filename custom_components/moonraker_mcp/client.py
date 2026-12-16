@@ -154,7 +154,7 @@ class MoonrakerClient:
 
     async def _request(
         self, method, path, body=None, max_bytes=MAX_RESPONSE_BYTES,
-        not_found_message=None, content_type=None,
+        not_found_message=None, content_type=None, accepted_statuses=(200,),
     ):
         url = self.base_url + path
         if content_type is None and body is not None:
@@ -172,7 +172,7 @@ class MoonrakerClient:
             raise MoonrakerError("Moonraker rejected the authentication")
         if status == 404 and not_found_message:
             raise MoonrakerError(not_found_message)
-        if status != 200:
+        if status not in accepted_statuses:
             raise MoonrakerError("Moonraker returned an HTTP error")
         if len(raw) > max_bytes:
             raise MoonrakerError("Moonraker response too large")
@@ -309,6 +309,9 @@ class MoonrakerClient:
             body=bytes(body),
             max_bytes=16 * 1024,
             content_type="multipart/form-data; boundary=" + boundary,
+            # Moonraker answers uploads with 201 Created; older builds
+            # used 200. Both carry the same verified result payload.
+            accepted_statuses=(200, 201),
         )
         try:
             result = json.loads(raw)
@@ -316,7 +319,7 @@ class MoonrakerClient:
             raise MoonrakerError("Invalid upload response") from exc
         received = result.get("result") if isinstance(result, dict) else None
         if not isinstance(received, dict):
-            # Never infer success from HTTP 200 alone.
+            # Never infer success from the HTTP status alone.
             raise MoonrakerError("Upload response could not be verified")
         item = received.get("item")
         if received.get("root") != "gcodes":

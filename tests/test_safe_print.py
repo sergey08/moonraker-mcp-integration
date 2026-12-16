@@ -98,7 +98,8 @@ class StatefulTransport:
             self.posts.append(url)
             # Extract the multipart filename like Moonraker would report.
             name = body.split(b'filename="', 1)[1].split(b'"', 1)[0].decode()
-            return 200, json.dumps(
+            # Moonraker answers /server/files/upload with 201 Created.
+            return 201, json.dumps(
                 {"result": {"root": "gcodes", "item": {"path": name}}}
             ).encode()
         if method == "POST" and "/printer/print/" in url:
@@ -518,6 +519,17 @@ class UploadTests(unittest.TestCase):
                 any("/printer/print/" in c[1] for c in transport.calls)
             )
 
+    def test_upload_accepts_legacy_200(self):
+        content = b"; legacy\n"
+        digest = hashlib.sha256(content).hexdigest()
+        async def transport(method, url, headers, body):
+            return 200, json.dumps(
+                {"result": {"root": "gcodes", "item": {"path": "part.gcode"}}}
+            ).encode()
+        client = MoonrakerClient(transport, "http://printer.local:7125")
+        result = run(client.upload_gcode("part.gcode", content, digest))
+        self.assertTrue(result["uploaded"])
+
     def test_upload_without_staged_file_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             transport = StatefulTransport()
@@ -579,7 +591,7 @@ class ProtocolWriteTests(unittest.TestCase):
             output = run(TOOLS["moonraker_mcp_version"]["handler"](
                 client, {}, context
             ))
-            self.assertEqual(output["integration_version"], "0.2.0-beta.1")
+            self.assertEqual(output["integration_version"], "0.2.0-beta.2")
             self.assertFalse(output["read_only"])
             self.assertTrue(output["safe_print_enabled"])
             output = run(TOOLS["moonraker_mcp_version"]["handler"](client, {}))
