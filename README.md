@@ -5,10 +5,11 @@
 Assistant integration distributed through HACS. Read-only by default, with
 opt-in Safe Print write tools.
 
-> **Beta 0.2.0-beta.3 — Safe Print phase.** Write tools exist but stay
-> hidden and denied until you enable the master switch **and** each
-> individual permission in the integration options. There is still no
-> arbitrary G-code execution, power switching or file deletion.
+> **Stable 0.2.0 — read-only phase A + Safe Print phase B.** All 31 tools
+> are included: 23 read-only tools and 8 Safe Print write tools. Write
+> tools stay hidden and denied until you enable the master switch **and**
+> each individual permission in the integration options. There is still
+> no arbitrary G-code execution, power switching or file deletion.
 
 ## Features
 
@@ -33,7 +34,7 @@ opt-in Safe Print write tools.
 
 ## Installation
 
-### HACS (custom repository, during beta)
+### HACS (custom repository)
 
 1. In HACS, open the three-dot menu → **Custom repositories**.
 2. Add `https://github.com/sergey08/moonraker-mcp-integration` with category
@@ -150,11 +151,12 @@ con [Moonraker](https://moonraker.readthedocs.io/), como integración nativa de
 Home Assistant distribuida por HACS. Solo lectura por defecto, con
 herramientas de escritura Safe Print opcionales.
 
-> **Beta 0.2.0-beta.3 — fase Safe Print.** Las herramientas de escritura
-> existen pero quedan ocultas y denegadas hasta que actives el interruptor
-> maestro **y** cada permiso individual en las opciones de la integración.
-> Sigue sin haber ejecución arbitraria de G-code, conmutación de
-> alimentación ni borrado de archivos.
+> **Estable 0.2.0 — fase A de solo lectura + fase B Safe Print.** Incluye
+> las 31 herramientas: 23 de solo lectura y 8 de escritura Safe Print.
+> Las de escritura quedan ocultas y denegadas hasta que actives el
+> interruptor maestro **y** cada permiso individual en las opciones de la
+> integración. Sigue sin haber ejecución arbitraria de G-code, conmutación
+> de alimentación ni borrado de archivos.
 
 ## Características
 
@@ -183,7 +185,7 @@ herramientas de escritura Safe Print opcionales.
 
 ## Instalación
 
-### HACS (repositorio personalizado, durante la beta)
+### HACS (repositorio personalizado)
 
 1. En HACS, abre el menú de tres puntos → **Repositorios personalizados**.
 2. Añade `https://github.com/sergey08/moonraker-mcp-integration` con
