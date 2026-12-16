@@ -18,6 +18,7 @@ from .const import (
     CONF_MCP_TOKEN,
     CONF_MOONRAKER_API_KEY,
     CONF_MOONRAKER_URL,
+    CONF_PERMISSIONS,
     CONF_PROFILES,
     CONF_SAFE_PRINT_PERMISSIONS,
     CONF_TUNNEL_API_KEY,
@@ -28,37 +29,27 @@ from .const import (
 )
 from .tunnel import TunnelError, TunnelPaths, validate_runtime_key, validate_tunnel_id
 from .policy import (
-    PROFILE_NAMES,
+    PERMISSION_KEYS,
     allowed_tools,
     resolve_write_permissions,
+    selection_from_data,
     selection_from_write_permissions,
-    write_permissions_from_selection,
+    split_permission_selection,
     write_tools_for,
 )
 
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
-PROFILES_SELECTOR = SelectSelector(
+# One checkbox list for every permission: read profiles plus print
+# control. Labels come from selector.permissions translations EN/ES.
+PERMISSIONS_SELECTOR = SelectSelector(
     SelectSelectorConfig(
-        options=list(PROFILE_NAMES),
+        options=list(PERMISSION_KEYS),
         multiple=True,
         mode=SelectSelectorMode.LIST,
-        translation_key="profiles",
+        translation_key="permissions",
     )
 )
 MIN_TOKEN_LENGTH = 32
-# Same checkbox list rendering as the read-only profiles. Boolean
-# selectors render as toggles in HA, so Safe Print permissions are a
-# multi-select; stored booleans are migrated on read (see policy.py).
-SAFE_PRINT_SELECTOR = SelectSelector(
-    SelectSelectorConfig(
-        options=list(WRITE_PERMISSION_KEYS),
-        multiple=True,
-        mode=SelectSelectorMode.LIST,
-        translation_key="safe_print_permissions",
-    )
-)
-
-
 def _validate(values):
     """Validate form values; return an error key or None."""
     try:
@@ -68,7 +59,7 @@ def _validate(values):
     if len(values.get(CONF_MCP_TOKEN, "")) < MIN_TOKEN_LENGTH:
         return "token_too_short"
     try:
-        allowed_tools(values.get(CONF_PROFILES, []))
+        allowed_tools(*_split(values))
     except ValueError:
         return "invalid_profiles"
     try:
@@ -78,29 +69,29 @@ def _validate(values):
     return None
 
 
-def _write_schema_fields(current):
-    """Safe Print checkbox list, all off unless explicitly enabled."""
+def _split(values):
+    return split_permission_selection(values.get(CONF_PERMISSIONS, []))
+
+
+def _permission_schema_fields(current):
     try:
-        selection = selection_from_write_permissions(
-            resolve_write_permissions(current)
-        )
+        selection = selection_from_data(current)
     except ValueError:
         selection = []
-    return {
-        vol.Optional(
-            CONF_SAFE_PRINT_PERMISSIONS, default=selection
-        ): SAFE_PRINT_SELECTOR
-    }
+    return {vol.Optional(CONF_PERMISSIONS, default=selection): PERMISSIONS_SELECTOR}
 
 
-def _write_values(selection):
-    """Selection plus derived booleans, kept for downgrade compatibility."""
-    permissions = write_permissions_from_selection(selection)
+def _permission_values(selection):
+    """Unified selection plus legacy fields for downgrade compatibility."""
+    profiles, write_permissions = split_permission_selection(selection)
     return {
+        CONF_PERMISSIONS: profiles
+        + selection_from_write_permissions(write_permissions),
+        CONF_PROFILES: profiles,
         CONF_SAFE_PRINT_PERMISSIONS: selection_from_write_permissions(
-            permissions
+            write_permissions
         ),
-        **permissions,
+        **write_permissions,
     }
 
 
@@ -120,10 +111,7 @@ class MoonrakerMCPConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_MOONRAKER_API_KEY, ""
                 ).strip(),
                 CONF_MCP_TOKEN: user_input[CONF_MCP_TOKEN].strip(),
-                CONF_PROFILES: user_input.get(CONF_PROFILES, []),
-                **_write_values(
-                    user_input.get(CONF_SAFE_PRINT_PERMISSIONS, [])
-                ),
+                **_permission_values(user_input.get(CONF_PERMISSIONS, [])),
             }
             error = _validate(values)
             if error is None:
@@ -140,8 +128,7 @@ class MoonrakerMCPConfigFlow(ConfigFlow, domain=DOMAIN):
                     ): str,
                     vol.Optional(CONF_MOONRAKER_API_KEY, default=""): PASSWORD,
                     vol.Required(CONF_MCP_TOKEN): PASSWORD,
-                    vol.Optional(CONF_PROFILES, default=[]): PROFILES_SELECTOR,
-                    **_write_schema_fields({}),
+                    **_permission_schema_fields({}),
                 }
             ),
             errors=errors,
@@ -212,7 +199,7 @@ class MoonrakerMCPConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class MoonrakerMCPOptionsFlow(OptionsFlow):
-    """Edit read-only profiles and Safe Print write permissions."""
+    """Edit permissions and the optional ChatGPT tunnel."""
 
     async def async_step_init(self, user_input=None):
         current = {**self.config_entry.data, **self.config_entry.options}
@@ -220,18 +207,23 @@ class MoonrakerMCPOptionsFlow(OptionsFlow):
             self.hass.config.path(".storage", DOMAIN, "tunnel")
         )
         if user_input is not None:
-            profiles = user_input.get(CONF_PROFILES, [])
-            write_values = _write_values(
-                user_input.get(CONF_SAFE_PRINT_PERMISSIONS, [])
-            )
+            try:
+                permission_values = _permission_values(
+                    user_input.get(CONF_PERMISSIONS, [])
+                )
+            except ValueError:
+                permission_values = None
+            profiles = permission_values[CONF_PROFILES] if permission_values else []
             write_permissions = {
-                key: write_values[key] for key in WRITE_PERMISSION_KEYS
-            }
+                key: permission_values[key] for key in WRITE_PERMISSION_KEYS
+            } if permission_values else {}
             enable_tunnel = bool(user_input.get(CONF_ENABLE_TUNNEL, False))
             tunnel_id = user_input.get(CONF_TUNNEL_ID, "").strip()
             tunnel_key = user_input.get(CONF_TUNNEL_API_KEY, "").strip()
             error = None
             try:
+                if permission_values is None:
+                    raise ValueError
                 allowed_tools(profiles, write_permissions)
             except ValueError:
                 error = "invalid_profiles"
@@ -259,8 +251,7 @@ class MoonrakerMCPOptionsFlow(OptionsFlow):
                 )
             data = {
                 **self.config_entry.options,
-                CONF_PROFILES: profiles,
-                **write_values,
+                **permission_values,
                 CONF_ENABLE_TUNNEL: enable_tunnel,
                 CONF_TUNNEL_ID: tunnel_id,
             }
@@ -286,11 +277,7 @@ class MoonrakerMCPOptionsFlow(OptionsFlow):
     def _schema(current):
         return vol.Schema(
             {
-                vol.Optional(
-                    CONF_PROFILES,
-                    default=list(current.get(CONF_PROFILES, [])),
-                ): PROFILES_SELECTOR,
-                **_write_schema_fields(current),
+                **_permission_schema_fields(current),
                 vol.Optional(
                     CONF_ENABLE_TUNNEL,
                     default=bool(current.get(CONF_ENABLE_TUNNEL, False)),

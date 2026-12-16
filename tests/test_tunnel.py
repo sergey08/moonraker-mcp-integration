@@ -212,3 +212,50 @@ class LifecycleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UnifiedPermissionsTests(unittest.TestCase):
+    def test_migration_and_master_requirement(self):
+        from policy import (
+            PERMISSION_KEYS,
+            allowed_tools,
+            resolve_profiles,
+            resolve_write_permissions,
+            selection_from_data,
+            split_permission_selection,
+        )
+
+        legacy = {"profiles": ["files"],
+                  "safe_print_permissions": ["enable_write_actions",
+                                             "allow_print_pause"]}
+        self.assertEqual(selection_from_data(legacy),
+                         ["files", "enable_write_actions", "allow_print_pause"])
+        legacy_bool = {"profiles": [], "enable_write_actions": True,
+                       "allow_print_start": True}
+        self.assertEqual(selection_from_data(legacy_bool),
+                         ["enable_write_actions", "allow_print_start"])
+        # Without master, print actions grant nothing (fail-closed).
+        profiles, write = split_permission_selection(
+            ["files", "allow_print_start"])
+        tools = allowed_tools(profiles, write)
+        self.assertIn("moonraker_files_list", tools)
+        self.assertNotIn("moonraker_safe_print_start", tools)
+        data = {"permissions": ["history", "enable_write_actions",
+                                "allow_print_cancel"]}
+        self.assertEqual(resolve_profiles(data), ["history"])
+        self.assertTrue(resolve_write_permissions(data)["allow_print_cancel"])
+        with self.assertRaises(ValueError):
+            split_permission_selection(["nope"])
+        self.assertEqual(len(PERMISSION_KEYS), 14)
+
+    def test_selector_translations_complete(self):
+        import json as _json
+        from policy import PERMISSION_KEYS
+
+        root = Path(__file__).resolve().parents[1] / "custom_components" / "moonraker_mcp"
+        for name in ("strings.json", "translations/en.json",
+                     "translations/es.json"):
+            data = _json.loads((root / name).read_text())
+            options = data["selector"]["permissions"]["options"]
+            self.assertEqual(set(options), set(PERMISSION_KEYS), name)
+            self.assertNotIn("Safe Print", _json.dumps(data), name)

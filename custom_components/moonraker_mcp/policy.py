@@ -87,6 +87,10 @@ WRITE_TOOLS = frozenset().union(*WRITE_PERMISSIONS.values()) | {
 
 
 WRITE_SELECTION_KEY = "safe_print_permissions"
+# One unified checkbox list in the UI: read profiles plus print-control
+# permissions. Stored legacy fields keep working (migration on read).
+PERMISSIONS_KEY = "permissions"
+PERMISSION_KEYS = PROFILE_NAMES + WRITE_PERMISSION_KEYS
 
 
 def write_permissions_from_selection(selection):
@@ -119,6 +123,12 @@ def resolve_write_permissions(data):
     keep their boolean switches. Unknown values fail closed via
     :func:`write_tools_for` validation of the boolean mapping.
     """
+    if PERMISSIONS_KEY in data:
+        return write_permissions_from_selection(
+            [k for k in data[PERMISSIONS_KEY] if k in WRITE_PERMISSION_KEYS]
+            if isinstance(data[PERMISSIONS_KEY], (list, tuple))
+            else data[PERMISSIONS_KEY]
+        )
     if WRITE_SELECTION_KEY in data:
         return write_permissions_from_selection(data[WRITE_SELECTION_KEY])
     return {key: data.get(key, False) for key in WRITE_PERMISSION_KEYS}
@@ -178,3 +188,37 @@ def authorize_call(name, allowed):
     if not isinstance(name, str) or name not in allowed:
         raise PolicyError("Tool is not permitted by policy")
     return True
+
+
+def split_permission_selection(selection):
+    """Split the unified UI list into (profiles, write permissions)."""
+    if selection is None:
+        selection = []
+    if not isinstance(selection, (list, tuple)):
+        raise PolicyError("Unknown permission")
+    profiles, write = [], []
+    for key in selection:
+        if key in OPTIONAL_PROFILES:
+            profiles.append(key)
+        elif key in WRITE_PERMISSION_KEYS:
+            write.append(key)
+        else:
+            raise PolicyError("Unknown permission")
+    return profiles, write_permissions_from_selection(write)
+
+
+def selection_from_data(data):
+    """Unified selection from stored data, migrating legacy fields."""
+    if PERMISSIONS_KEY in data:
+        profiles, write = split_permission_selection(data[PERMISSIONS_KEY])
+    else:
+        profiles = [k for k in data.get("profiles", []) if k in OPTIONAL_PROFILES]
+        write = resolve_write_permissions(data)
+    return profiles + selection_from_write_permissions(write)
+
+
+def resolve_profiles(data):
+    """Read profiles from unified selection or legacy field."""
+    if PERMISSIONS_KEY in data:
+        return split_permission_selection(data[PERMISSIONS_KEY])[0]
+    return list(data.get("profiles", []))

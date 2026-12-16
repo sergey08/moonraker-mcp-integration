@@ -28,7 +28,7 @@ from .const import (
 from .http import MCPView
 from .protocol import handle_message
 from .tunnel import TunnelError, TunnelManager, TunnelPaths
-from .policy import allowed_tools, resolve_write_permissions, write_tools_for
+from .policy import allowed_tools, resolve_profiles, resolve_write_permissions, write_tools_for
 from .safe_print import (
     OperationJournal,
     SafePrintContext,
@@ -108,7 +108,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         data.get(CONF_MOONRAKER_API_KEY, ""),
     )
     write_permissions = resolve_write_permissions(data)
-    allowed = allowed_tools(data.get(CONF_PROFILES, []), write_permissions)
+    allowed = allowed_tools(resolve_profiles(data), write_permissions)
     write_enabled = bool(write_tools_for(write_permissions))
     storage_dir = Path(hass.config.path(".storage", DOMAIN))
     staging_dir = storage_dir / "staging"

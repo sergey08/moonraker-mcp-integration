@@ -9,14 +9,15 @@
       "invalid_profiles": "Select only known read-only profiles.",
       "invalid_url": "Enter the Moonraker origin (scheme, host and port only), without credentials, path or query.",
       "token_too_short": "The MCP Bearer token must be at least 32 characters.",
-      "invalid_write_permissions": "Select only known Safe Print permissions."
+      "invalid_write_permissions": "Select only known print control permissions."
     },
     "step": {
       "reconfigure": {
         "data": {
           "mcp_token": "New MCP Bearer token (optional)",
           "moonraker_api_key": "New Moonraker API key (optional)",
-          "moonraker_url": "Moonraker URL"
+          "moonraker_url": "Moonraker URL",
+          "permissions": "Permissions"
         },
         "description": "Leave a secret blank to keep its stored value. Secrets are never shown.",
         "title": "Reconfigure Moonraker MCP"
@@ -26,14 +27,12 @@
           "mcp_token": "MCP Bearer token (32 characters or more)",
           "moonraker_api_key": "Moonraker API key (optional)",
           "moonraker_url": "Moonraker URL",
-          "profiles": "Optional read-only profiles",
-          "safe_print_permissions": "Safe Print write permissions"
+          "permissions": "Permissions"
         },
-        "description": "MCP access to your Moonraker printer. Read-only profiles and every Safe Print write switch stay off unless you enable them; write tools also need the master switch plus their individual permission. Use a Bearer token of at least 32 characters and keep it secret.",
+        "description": "MCP access to your Moonraker printer. Read-only profiles and every print control write switch stay off unless you enable them; write tools also need the master switch plus their individual permission. Use a Bearer token of at least 32 characters and keep it secret.",
         "title": "Moonraker MCP configuration",
         "data_description": {
-          "profiles": "Optional read-only tool groups. The five base tools are always available; tick only the extra data you want MCP clients to see.",
-          "safe_print_permissions": "Tick the master switch and each action you want to allow. Write tools stay hidden and denied unless both are ticked; anyone holding the MCP token could then change printer state, so enable only what you need."
+          "permissions": "Tick only what MCP clients may do. Read permissions expose extra data; the five base tools are always available. Print-control actions stay hidden and denied unless you tick BOTH the master switch and each action: anyone holding the MCP token (or reaching the ChatGPT tunnel) could then change printer state, so enable only what you need."
         }
       }
     }
@@ -41,52 +40,46 @@
   "options": {
     "error": {
       "invalid_profiles": "Select only known read-only profiles.",
-      "invalid_write_permissions": "Select only known Safe Print permissions.",
+      "invalid_write_permissions": "Select only known print control permissions.",
       "invalid_tunnel_id": "Tunnel ID must start with tunnel_.",
       "invalid_tunnel_key": "Enter a valid tunnel runtime key (no spaces)."
     },
     "step": {
       "init": {
         "data": {
-          "profiles": "Optional read-only profiles",
-          "safe_print_permissions": "Safe Print write permissions",
           "enable_tunnel": "ChatGPT tunnel (OpenAI Secure MCP Tunnel)",
           "tunnel_id": "Tunnel ID (tunnel_…)",
-          "tunnel_api_key": "Tunnel runtime key (blank keeps stored key)"
+          "tunnel_api_key": "Tunnel runtime key (blank keeps stored key)",
+          "permissions": "Permissions"
         },
-        "description": "Optional read-only profiles and Safe Print write permissions. The five base tools are always available. Write tools stay hidden unless the master switch and their individual permission are both on; anyone holding the MCP token could then change printer state, so enable only what you need. Tunnel: state {tunnel_status}, key stored {tunnel_key_stored}, binary present {tunnel_binary}.",
-        "title": "Moonraker MCP profiles and Safe Print",
+        "description": "Optional read-only profiles and print-control permissions. The five base tools are always available. Write tools stay hidden unless the master switch and their individual permission are both on; anyone holding the MCP token could then change printer state, so enable only what you need. Tunnel: state {tunnel_status}, key stored {tunnel_key_stored}, binary present {tunnel_binary}.",
+        "title": "Moonraker MCP profiles and print control",
         "data_description": {
-          "profiles": "Optional read-only tool groups. The five base tools are always available; tick only the extra data you want MCP clients to see.",
-          "safe_print_permissions": "Tick the master switch and each action you want to allow. Write tools stay hidden and denied unless both are ticked; anyone holding the MCP token could then change printer state, so enable only what you need.",
           "enable_tunnel": "Optional bridge so ChatGPT can reach this MCP server through OpenAI's Secure MCP Tunnel. Off by default; place the official tunnel-client binary in the private tunnel folder first (see README).",
           "tunnel_id": "Your existing OpenAI tunnel identifier, starting with tunnel_.",
-          "tunnel_api_key": "Stored in a private file, never shown. Key stored: {tunnel_key_stored} · Binary present: {tunnel_binary} · Tunnel state: {tunnel_status}"
+          "tunnel_api_key": "Stored in a private file, never shown. Key stored: {tunnel_key_stored} · Binary present: {tunnel_binary} · Tunnel state: {tunnel_status}",
+          "permissions": "Tick only what MCP clients may do. Read permissions expose extra data; the five base tools are always available. Print-control actions stay hidden and denied unless you tick BOTH the master switch and each action: anyone holding the MCP token (or reaching the ChatGPT tunnel) could then change printer state, so enable only what you need."
         }
       }
     }
   },
   "selector": {
-    "profiles": {
+    "permissions": {
       "options": {
-        "files": "G-code files",
-        "history": "Print history",
-        "jobqueue": "Job queue",
-        "objects": "Klipper objects",
-        "power": "Power device status",
-        "sensors": "Additional sensors",
-        "spoolman": "Spoolman",
-        "u1_status": "Snapmaker U1 status"
-      }
-    },
-    "safe_print_permissions": {
-      "options": {
-        "enable_write_actions": "Master write switch (required for any Safe Print tool)",
-        "allow_print_start": "Allow starting prints",
-        "allow_print_pause": "Allow pausing prints",
-        "allow_print_resume": "Allow resuming prints",
-        "allow_print_cancel": "Allow cancelling prints",
-        "allow_gcode_upload": "Allow staged G-code upload (never prints)"
+        "files": "Read: G-code files",
+        "history": "Read: print history",
+        "jobqueue": "Read: job queue",
+        "objects": "Read: Klipper objects",
+        "power": "Read: power device status",
+        "sensors": "Read: additional sensors",
+        "spoolman": "Read: Spoolman",
+        "u1_status": "Read: Snapmaker U1 status",
+        "enable_write_actions": "Print control: master switch (required for any print action below)",
+        "allow_print_start": "Print control: start prints",
+        "allow_print_pause": "Print control: pause prints",
+        "allow_print_resume": "Print control: resume prints",
+        "allow_print_cancel": "Print control: cancel prints",
+        "allow_gcode_upload": "Print control: staged G-code upload (never prints)"
       }
     }
   }
