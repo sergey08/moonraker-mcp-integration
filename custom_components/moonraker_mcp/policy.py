@@ -1,8 +1,10 @@
-"""Fail-closed, read-only tool policy for Moonraker MCP (phase A).
+"""Fail-closed tool policy for Moonraker MCP.
 
-The policy is enforced both when listing tools and when calling them.
-Safe Print write tools do not exist in this phase; unknown profiles and
-unknown tools are always denied.
+Enforced both when listing tools and when calling them. Read-only
+profiles are opt-in; Safe Print write tools additionally require the
+master switch (``enable_write_actions``) plus their individual
+permission, all defaulting to off. Unknown profiles, unknown
+permissions and non-boolean permission values always fail closed.
 """
 
 BASE_TOOLS = frozenset(
@@ -56,15 +58,69 @@ OPTIONAL_PROFILES = {
 
 PROFILE_NAMES = tuple(OPTIONAL_PROFILES)
 
+# Safe Print write permissions. Keys match the config/options entries.
+WRITE_MASTER = "enable_write_actions"
+WRITE_PERMISSIONS = {
+    "allow_print_start": frozenset(("moonraker_safe_print_start",)),
+    "allow_print_pause": frozenset(("moonraker_safe_print_pause",)),
+    "allow_print_resume": frozenset(("moonraker_safe_print_resume",)),
+    "allow_print_cancel": frozenset(("moonraker_safe_print_cancel",)),
+    "allow_gcode_upload": frozenset(
+        (
+            "moonraker_safe_gcode_upload",
+            "moonraker_safe_gcode_stage_chunk",
+            "moonraker_safe_gcode_abort_stage",
+        )
+    ),
+}
+WRITE_PERMISSION_KEYS = (WRITE_MASTER,) + tuple(WRITE_PERMISSIONS)
+PRINT_PERMISSION_KEYS = (
+    "allow_print_start",
+    "allow_print_pause",
+    "allow_print_resume",
+    "allow_print_cancel",
+)
+OPERATION_STATUS_TOOL = "moonraker_safe_print_operation_status"
+WRITE_TOOLS = frozenset().union(*WRITE_PERMISSIONS.values()) | {
+    OPERATION_STATUS_TOOL
+}
+
 
 class PolicyError(ValueError):
     """Raised when a tool or profile is not permitted."""
 
 
-def allowed_tools(profiles):
-    """Return the allowed tool set for explicitly enabled profiles.
+def write_tools_for(write_permissions):
+    """Resolve Safe Print tools from permission switches, fail-closed.
 
-    Unknown profiles fail closed instead of being ignored.
+    ``write_permissions`` maps permission keys to booleans. Without the
+    master switch no write tool is granted, whatever the individual
+    switches say. The operation-status reader follows any print
+    permission, mirroring the add-on.
+    """
+    if write_permissions is None:
+        write_permissions = {}
+    if not isinstance(write_permissions, dict):
+        raise PolicyError("Unknown write permission")
+    for key, value in write_permissions.items():
+        if key not in WRITE_PERMISSION_KEYS or type(value) is not bool:
+            raise PolicyError("Unknown write permission")
+    if not write_permissions.get(WRITE_MASTER, False):
+        return frozenset()
+    allowed = set()
+    for key, tools in WRITE_PERMISSIONS.items():
+        if write_permissions.get(key, False):
+            allowed.update(tools)
+    if any(write_permissions.get(key, False) for key in PRINT_PERMISSION_KEYS):
+        allowed.add(OPERATION_STATUS_TOOL)
+    return frozenset(allowed)
+
+
+def allowed_tools(profiles, write_permissions=None):
+    """Return the allowed tool set for explicitly enabled options.
+
+    Unknown profiles fail closed instead of being ignored. Write tools
+    are only added through :func:`write_tools_for`.
     """
     if profiles is None:
         profiles = []
@@ -75,11 +131,12 @@ def allowed_tools(profiles):
         if not isinstance(profile, str) or profile not in OPTIONAL_PROFILES:
             raise PolicyError("Unknown optional read-only profile")
         allowed.update(OPTIONAL_PROFILES[profile])
+    allowed.update(write_tools_for(write_permissions))
     return frozenset(allowed)
 
 
 def authorize_call(name, allowed):
     """Enforce the policy again on tools/call."""
     if not isinstance(name, str) or name not in allowed:
-        raise PolicyError("Tool is not permitted by read-only policy")
+        raise PolicyError("Tool is not permitted by policy")
     return True

@@ -1,9 +1,13 @@
-"""Read-only Moonraker MCP tools (phase A: 23 tools, no Safe Print).
+"""Moonraker MCP tools: 23 read-only tools plus 8 Safe Print writes.
 
-Fifteen tools are ported from the add-on's own Python modules; the rest
-replace the former Go upstream binary with bounded REST reads and the
-same privacy filtering: no hostnames, absolute paths, NFC identifiers,
-free-form diagnostics or arbitrary fields are forwarded.
+Fifteen read tools are ported from the add-on's own Python modules; the
+rest replace the former Go upstream binary with bounded REST reads and
+the same privacy filtering: no hostnames, absolute paths, NFC
+identifiers, free-form diagnostics or arbitrary fields are forwarded.
+
+The Safe Print write tools (phase B) live in ``safe_print.py`` and are
+only exposed when the master switch and their individual permission
+are enabled; see ``policy.py``.
 """
 
 import math
@@ -20,6 +24,16 @@ try:  # Home Assistant package import
         validate_filename,
     )
     from .const import VERSION
+    from .safe_print import (
+        tool_safe_gcode_abort_stage,
+        tool_safe_gcode_stage_chunk,
+        tool_safe_gcode_upload,
+        tool_safe_print_cancel,
+        tool_safe_print_operation_status,
+        tool_safe_print_pause,
+        tool_safe_print_resume,
+        tool_safe_print_start,
+    )
 except ImportError:  # Offline tests import the modules directly
     from client import (
         MAX_PREVIEW_BYTES,
@@ -30,7 +44,18 @@ except ImportError:  # Offline tests import the modules directly
         validate_filename,
     )
 
-    VERSION = "0.1.0-beta.2"
+    from safe_print import (
+        tool_safe_gcode_abort_stage,
+        tool_safe_gcode_stage_chunk,
+        tool_safe_gcode_upload,
+        tool_safe_print_cancel,
+        tool_safe_print_operation_status,
+        tool_safe_print_pause,
+        tool_safe_print_resume,
+        tool_safe_print_start,
+    )
+
+    VERSION = "0.2.0-beta.1"
 
 KLIPPY_STATES = ("ready", "startup", "shutdown", "error", "disconnected")
 PRINT_STATES = ("standby", "printing", "paused", "complete", "cancelled", "error")
@@ -68,9 +93,14 @@ def _bounded_int(value, name, minimum, maximum, default):
 # --- Base profile -------------------------------------------------------
 
 
-async def tool_mcp_version(client, arguments):
+async def tool_mcp_version(client, arguments, context=None):
     _no_args(arguments)
-    result = {"integration_version": VERSION, "read_only": True}
+    write_enabled = bool(context is not None and context.write_enabled)
+    result = {
+        "integration_version": VERSION,
+        "read_only": not write_enabled,
+        "safe_print_enabled": write_enabled,
+    }
     try:
         info = await client.get_result("/server/info")
     except MoonrakerError:
@@ -785,14 +815,26 @@ def _schema(properties=None, required=()):
     }
 
 
-def _definition(name, description, schema, handler):
+def _definition(name, description, schema, handler, annotations=None,
+                needs_context=False):
     return {
         "name": name,
         "description": description,
         "inputSchema": schema,
-        "annotations": {"readOnlyHint": True, "destructiveHint": False},
+        "annotations": annotations
+        or {"readOnlyHint": True, "destructiveHint": False},
         "handler": handler,
+        "needs_context": needs_context,
     }
+
+
+_WRITE_ANNOTATIONS = {"readOnlyHint": False, "destructiveHint": True}
+_OPERATION_ID = {"operation_id": {"type": "string", "format": "uuid"}}
+_UUID_NOTE = (
+    " Supply a fresh UUID4 operation_id for each newly approved action; "
+    "reuse the same ID only to recover its result, never to repeat the "
+    "physical command."
+)
 
 
 _FILENAME = {"filename": {"type": "string"}}
@@ -805,6 +847,7 @@ TOOLS = {
             "Report the Moonraker MCP integration version and, when reachable, the Moonraker version. Read-only.",
             _schema(),
             tool_mcp_version,
+            needs_context=True,
         ),
         _definition(
             "moonraker_server_info",
@@ -948,6 +991,123 @@ TOOLS = {
             _schema(),
             tool_filament_slots,
         ),
+        # --- Safe Print write tools (phase B, opt-in per permission) ---
+        _definition(
+            "moonraker_safe_print_start",
+            "START A PRINT JOB (physical movement/heating). Changes printer state. Ask the user explicitly before calling. Requires a validated G-code filename, CONFIRM_START and a separately enabled permission; only when idle, after preflight of file metadata and filament sensors." + _UUID_NOTE,
+            _schema(
+                {
+                    "confirmation": {"type": "string", "enum": ["CONFIRM_START"]},
+                    "filename": {"type": "string"},
+                    **_OPERATION_ID,
+                },
+                ("confirmation", "filename", "operation_id"),
+            ),
+            tool_safe_print_start,
+            annotations=_WRITE_ANNOTATIONS,
+            needs_context=True,
+        ),
+        _definition(
+            "moonraker_safe_print_pause",
+            "PAUSE PRINT. Changes printer state. Requires explicit user approval, a separately enabled permission and confirmation CONFIRM_PAUSE; only when Klipper is ready and state is printing." + _UUID_NOTE,
+            _schema(
+                {
+                    "confirmation": {"type": "string", "enum": ["CONFIRM_PAUSE"]},
+                    **_OPERATION_ID,
+                },
+                ("confirmation", "operation_id"),
+            ),
+            tool_safe_print_pause,
+            annotations=_WRITE_ANNOTATIONS,
+            needs_context=True,
+        ),
+        _definition(
+            "moonraker_safe_print_resume",
+            "RESUME PRINT. Changes printer state. Requires explicit user approval, a separately enabled permission and confirmation CONFIRM_RESUME; only when Klipper is ready and state is paused. A lost response is reported as unconfirmed and must not be retried automatically." + _UUID_NOTE,
+            _schema(
+                {
+                    "confirmation": {"type": "string", "enum": ["CONFIRM_RESUME"]},
+                    **_OPERATION_ID,
+                },
+                ("confirmation", "operation_id"),
+            ),
+            tool_safe_print_resume,
+            annotations=_WRITE_ANNOTATIONS,
+            needs_context=True,
+        ),
+        _definition(
+            "moonraker_safe_print_cancel",
+            "CANCEL ACTIVE PRINT (irreversible). Changes printer state. Ask the user explicitly before calling. Requires the exact current G-code filename, CONFIRM_CANCEL and a separately enabled permission; only in printing/paused." + _UUID_NOTE,
+            _schema(
+                {
+                    "confirmation": {"type": "string", "enum": ["CONFIRM_CANCEL"]},
+                    "expected_filename": {"type": "string"},
+                    **_OPERATION_ID,
+                },
+                ("confirmation", "expected_filename", "operation_id"),
+            ),
+            tool_safe_print_cancel,
+            annotations=_WRITE_ANNOTATIONS,
+            needs_context=True,
+        ),
+        _definition(
+            "moonraker_safe_print_operation_status",
+            "Read a stored Safe Print operation by UUID4 and separately observe current printer state. Never sends physical commands, never changes the original result, and current state does not establish causality.",
+            _schema(dict(_OPERATION_ID), ("operation_id",)),
+            tool_safe_print_operation_status,
+            needs_context=True,
+        ),
+        _definition(
+            "moonraker_safe_gcode_stage_chunk",
+            "Stage one bounded G-code chunk locally (base64, max 8 KiB decoded, strictly sequential by offset). Never uploads or starts a print. Requires explicit CONFIRM_STAGE and the upload permission. The final chunk must complete the declared SHA-256.",
+            _schema(
+                {
+                    "filename": {"type": "string"},
+                    "sha256": {"type": "string"},
+                    "offset": {"type": "integer", "minimum": 0},
+                    "chunk_b64": {"type": "string"},
+                    "final": {"type": "boolean"},
+                    "confirmation": {"type": "string", "enum": ["CONFIRM_STAGE"]},
+                },
+                ("filename", "sha256", "offset", "chunk_b64", "final", "confirmation"),
+            ),
+            tool_safe_gcode_stage_chunk,
+            annotations={"readOnlyHint": False, "destructiveHint": False},
+            needs_context=True,
+        ),
+        _definition(
+            "moonraker_safe_gcode_abort_stage",
+            "Abort one incomplete staged G-code transfer only. Never deletes completed files or contacts a printer. Requires CONFIRM_ABORT_STAGE and the upload permission.",
+            _schema(
+                {
+                    "filename": {"type": "string"},
+                    "sha256": {"type": "string"},
+                    "confirmation": {
+                        "type": "string",
+                        "enum": ["CONFIRM_ABORT_STAGE"],
+                    },
+                },
+                ("filename", "sha256", "confirmation"),
+            ),
+            tool_safe_gcode_abort_stage,
+            annotations=_WRITE_ANNOTATIONS,
+            needs_context=True,
+        ),
+        _definition(
+            "moonraker_safe_gcode_upload",
+            "Upload a pre-staged, SHA-256-verified G-code to Moonraker with print=false, only after explicit approval (CONFIRM_UPLOAD) and with the upload permission enabled. NEVER starts a print.",
+            _schema(
+                {
+                    "filename": {"type": "string"},
+                    "sha256": {"type": "string"},
+                    "confirmation": {"type": "string", "enum": ["CONFIRM_UPLOAD"]},
+                },
+                ("filename", "sha256", "confirmation"),
+            ),
+            tool_safe_gcode_upload,
+            annotations={"readOnlyHint": False, "destructiveHint": False},
+            needs_context=True,
+        ),
     )
 }
 
@@ -955,7 +1115,11 @@ TOOLS = {
 def public_definitions(allowed):
     """Tool definitions for tools/list, without internal handlers."""
     return [
-        {key: value for key, value in TOOLS[name].items() if key != "handler"}
+        {
+            key: value
+            for key, value in TOOLS[name].items()
+            if key not in ("handler", "needs_context")
+        }
         for name in sorted(allowed)
         if name in TOOLS
     ]

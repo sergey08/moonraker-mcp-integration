@@ -1,13 +1,14 @@
 # Moonraker MCP for Home Assistant
 
-Read-only [Model Context Protocol](https://modelcontextprotocol.io/) access to a
+[Model Context Protocol](https://modelcontextprotocol.io/) access to a
 [Moonraker](https://moonraker.readthedocs.io/) 3D printer, as a native Home
-Assistant integration distributed through HACS.
+Assistant integration distributed through HACS. Read-only by default, with
+opt-in Safe Print write tools.
 
-> **Beta 0.1.0-beta.2 — read-only phase.** This integration cannot start,
-> pause, resume or cancel prints, upload files, run G-code, switch power or
-> change any printer state. Safe Print write tools are planned for a later
-> phase and do not exist in this version.
+> **Beta 0.2.0-beta.1 — Safe Print phase.** Write tools exist but stay
+> hidden and denied until you enable the master switch **and** each
+> individual permission in the integration options. There is still no
+> arbitrary G-code execution, power switching or file deletion.
 
 ## Features
 
@@ -19,6 +20,9 @@ Assistant integration distributed through HACS.
 - Optional read-only profiles, all off by default: job queue, G-code files,
   Klipper objects, print history, additional sensors, Spoolman, power device
   status and Snapmaker U1 status (print snapshot and T0–T3 filament slots).
+- Safe Print write tools (8), off by default: start, pause, resume and
+  cancel prints, operation status, and staged G-code upload that never
+  starts a print. See the Safe Print section below.
 - Fail-closed policy enforced on both `tools/list` and `tools/call`;
   unknown tools and profiles are denied.
 - Privacy filtering: no hostnames, absolute paths, NFC identifiers,
@@ -53,6 +57,10 @@ Copy `custom_components/moonraker_mcp` into your Home Assistant
   They can be changed later under the integration's **Configure** options;
   URL and secrets can be changed with **Reconfigure** (blank keeps the
   stored secret).
+- **Safe Print switches**: a master switch plus one permission per action
+  (start, pause, resume, cancel, G-code upload), all off by default. A
+  write tool is only exposed when the master switch and its permission are
+  both on.
 
 The printer may be off during setup; only an authentication rejection
 blocks configuration.
@@ -71,16 +79,54 @@ Example prompts:
 - “What is printing, on which tool, and how far along is it?”
 - “Which filament is loaded in T0–T3, and how much PLA is left in Spoolman?”
 - “Show the last print jobs and the history totals.”
+- With Safe Print enabled and your explicit approval: “Pause the print”,
+  “Upload this G-code without printing it”, “Start `part.gcode`”.
+
+## Safe Print (write tools, opt-in)
+
+Safe Print ports the add-on's guarded write tools. Every switch is off by
+default, and the policy is fail-closed on both `tools/list` and
+`tools/call`: without the master switch **and** the individual permission
+(`allow_print_start`, `allow_print_pause`, `allow_print_resume`,
+`allow_print_cancel`, `allow_gcode_upload`) the tool does not exist for
+the client.
+
+- **Print control** (`moonraker_safe_print_start/pause/resume/cancel`):
+  each call needs an explicit confirmation phrase (`CONFIRM_START`, …) and
+  a fresh UUID4 `operation_id`. A persistent journal in
+  `.storage/moonraker_mcp/` gives at-most-once semantics: replaying an
+  `operation_id` returns the original result instead of sending a second
+  physical command, and `moonraker_safe_print_operation_status` reads the
+  stored result plus a separate current-state observation. Fresh printer
+  state is checked before every action (start only when idle, pause only
+  while printing, resume only while paused, cancel only with the exact
+  current filename). Start also preflights the file metadata and, on
+  printers exposing filament sensors, refuses when no enabled tool
+  detects filament. If Moonraker's reply is lost, the outcome is reported
+  honestly as `unconfirmed` and is never retried automatically.
+- **Staged G-code upload** (`moonraker_safe_gcode_stage_chunk`,
+  `moonraker_safe_gcode_abort_stage`, `moonraker_safe_gcode_upload`):
+  chunks are base64, at most 8 KiB decoded, strictly sequential, capped
+  at 32 MiB per file, and only published after a full SHA-256 match.
+  Upload sends `print=false` and never starts a print; the staged copy is
+  removed after a verified upload. Stale partial transfers are cleaned
+  up after 7 days.
+
+Confirmation phrases are not proof of consent: MCP clients must still
+obtain explicit human approval before calling a write tool.
 
 ## Security notes
 
-- Read-only by construction in this phase: there is no code path that sends
-  a physical command, and the Spoolman proxy is restricted to inner GET
-  requests with fixed paths.
+- Read-only unless you opt in: with every Safe Print switch off there is
+  no exposed code path that sends a physical command, and the Spoolman
+  proxy is restricted to inner GET requests with fixed paths.
 - Keep the Bearer token secret and rotate it with **Reconfigure** if it may
   have leaked. Do not paste it into issues, logs or screenshots.
 - Optional profiles can reveal print filenames, object names and inventory
   data to anyone holding the token. Enable only what you need.
+- With Safe Print permissions on, anyone holding the token can change
+  printer state within those permissions. Keep the token secret, enable
+  the minimum, and turn the master switch off when you do not need it.
 
 ## Development
 
@@ -98,16 +144,17 @@ MIT. See [LICENSE](LICENSE).
 
 # Moonraker MCP para Home Assistant
 
-Acceso de solo lectura mediante el
+Acceso mediante el
 [Model Context Protocol](https://modelcontextprotocol.io/) a una impresora 3D
 con [Moonraker](https://moonraker.readthedocs.io/), como integración nativa de
-Home Assistant distribuida por HACS.
+Home Assistant distribuida por HACS. Solo lectura por defecto, con
+herramientas de escritura Safe Print opcionales.
 
-> **Beta 0.1.0-beta.2 — fase de solo lectura.** Esta integración no puede
-> iniciar, pausar, reanudar ni cancelar impresiones, subir archivos,
-> ejecutar G-code, conmutar la alimentación ni cambiar ningún estado de la
-> impresora. Las herramientas de escritura Safe Print están previstas para
-> una fase posterior y no existen en esta versión.
+> **Beta 0.2.0-beta.1 — fase Safe Print.** Las herramientas de escritura
+> existen pero quedan ocultas y denegadas hasta que actives el interruptor
+> maestro **y** cada permiso individual en las opciones de la integración.
+> Sigue sin haber ejecución arbitraria de G-code, conmutación de
+> alimentación ni borrado de archivos.
 
 ## Características
 
@@ -121,6 +168,10 @@ Home Assistant distribuida por HACS.
   de trabajos, archivos G-code, objetos Klipper, historial de impresiones,
   sensores adicionales, Spoolman, estado de dispositivos de alimentación y
   estado Snapmaker U1 (instantánea de impresión y filamentos T0–T3).
+- Herramientas de escritura Safe Print (8), desactivadas por defecto:
+  iniciar, pausar, reanudar y cancelar impresiones, estado de operación y
+  subida de G-code por staging que nunca inicia una impresión. Véase la
+  sección Safe Print más abajo.
 - Política fail-closed aplicada en `tools/list` y en `tools/call`;
   herramientas y perfiles desconocidos se deniegan.
 - Filtrado de privacidad: no se reenvían nombres de host, rutas absolutas,
@@ -158,6 +209,10 @@ Copia `custom_components/moonraker_mcp` en el directorio
   exponer. Se pueden cambiar después en las opciones **Configurar** de la
   integración; la URL y los secretos se cambian con **Reconfigurar** (en
   blanco conserva el secreto guardado).
+- **Interruptores Safe Print**: un interruptor maestro más un permiso por
+  acción (iniciar, pausar, reanudar, cancelar, subir G-code), todos
+  apagados por defecto. Una herramienta de escritura solo se expone cuando
+  el maestro y su permiso están activados.
 
 La impresora puede estar apagada durante la configuración; solo un rechazo
 de autenticación bloquea el alta.
@@ -175,17 +230,61 @@ Ejemplos de preguntas:
 - «¿Qué está imprimiendo, con qué cabezal y cuánto lleva?»
 - «¿Qué filamento hay en T0–T3 y cuánto PLA queda en Spoolman?»
 - «Muéstrame las últimas impresiones y los totales del historial.»
+- Con Safe Print activado y tu aprobación explícita: «Pausa la impresión»,
+  «Sube este G-code sin imprimirlo», «Inicia `part.gcode`».
+
+## Safe Print (herramientas de escritura, opcionales)
+
+Safe Print porta las herramientas de escritura protegidas de la aplicación.
+Todos los interruptores están apagados por defecto y la política es
+fail-closed en `tools/list` y en `tools/call`: sin el interruptor maestro
+**y** el permiso individual (`allow_print_start`, `allow_print_pause`,
+`allow_print_resume`, `allow_print_cancel`, `allow_gcode_upload`) la
+herramienta no existe para el cliente.
+
+- **Control de impresión** (`moonraker_safe_print_start/pause/resume/cancel`):
+  cada llamada necesita una frase de confirmación explícita
+  (`CONFIRM_START`, …) y un `operation_id` UUID4 nuevo. Un journal
+  persistente en `.storage/moonraker_mcp/` da semántica at-most-once:
+  repetir un `operation_id` devuelve el resultado original en vez de
+  enviar una segunda orden física, y
+  `moonraker_safe_print_operation_status` lee el resultado guardado más
+  una observación separada del estado actual. El estado fresco de la
+  impresora se comprueba antes de cada acción (iniciar solo en reposo,
+  pausar solo imprimiendo, reanudar solo en pausa, cancelar solo con el
+  nombre exacto del archivo actual). Al iniciar se verifican además los
+  metadatos del archivo y, en impresoras con sensores de filamento, se
+  rechaza si ningún cabezal activado detecta filamento. Si la respuesta de
+  Moonraker se pierde, el resultado se informa honestamente como
+  `unconfirmed` y nunca se reintenta automáticamente.
+- **Subida de G-code por staging** (`moonraker_safe_gcode_stage_chunk`,
+  `moonraker_safe_gcode_abort_stage`, `moonraker_safe_gcode_upload`):
+  los trozos van en base64, máximo 8 KiB decodificados, estrictamente
+  secuenciales, con tope de 32 MiB por archivo, y solo se publican tras
+  coincidir el SHA-256 completo. La subida envía `print=false` y nunca
+  inicia una impresión; la copia staged se elimina tras una subida
+  verificada. Las transferencias parciales caducadas se limpian a los
+  7 días.
+
+Las frases de confirmación no prueban consentimiento: los clientes MCP
+deben obtener aprobación humana explícita antes de llamar a una
+herramienta de escritura.
 
 ## Notas de seguridad
 
-- Solo lectura por construcción en esta fase: no existe ninguna ruta de
-  código que envíe una orden física, y el proxy de Spoolman está restringido
-  a peticiones GET internas con rutas fijas.
+- Solo lectura salvo que lo actives: con todos los interruptores Safe
+  Print apagados no hay ninguna ruta expuesta que envíe una orden física,
+  y el proxy de Spoolman está restringido a peticiones GET internas con
+  rutas fijas.
 - Guarda el token Bearer en secreto y rótalo con **Reconfigurar** si pudo
   filtrarse. No lo pegues en issues, registros ni capturas.
 - Los perfiles opcionales pueden revelar nombres de archivos de impresión,
   nombres de objetos y datos de inventario a quien tenga el token. Activa
   solo lo que necesites.
+- Con permisos Safe Print activados, quien tenga el token puede cambiar el
+  estado de la impresora dentro de esos permisos. Guarda el token en
+  secreto, activa lo mínimo y apaga el interruptor maestro cuando no lo
+  necesites.
 
 ## Desarrollo
 

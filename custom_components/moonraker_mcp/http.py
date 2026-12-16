@@ -14,7 +14,7 @@ MAX_BODY = 1024 * 1024
 
 
 class MCPView(HomeAssistantView):
-    """Expose the read-only MCP server with its own Bearer token."""
+    """Expose the MCP server with its own Bearer token."""
 
     url = "/api/moonraker_mcp/mcp"
     name = "api:moonraker_mcp:mcp"
@@ -56,7 +56,9 @@ class MCPView(HomeAssistantView):
                 status=400,
                 headers={"Cache-Control": "no-store"},
             )
-        response = await handle_message(runtime.client, runtime.allowed, message)
+        response = await handle_message(
+            runtime.client, runtime.allowed, message, runtime.context
+        )
         if response is None:
             return web.Response(status=202, headers={"Cache-Control": "no-store"})
         return web.json_response(response, headers={"Cache-Control": "no-store"})

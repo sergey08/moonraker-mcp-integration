@@ -1,4 +1,4 @@
-"""Stateless MCP Streamable HTTP JSON-RPC handling (read-only phase A).
+"""Stateless MCP Streamable HTTP JSON-RPC handling.
 
 Implemented directly instead of running a second local server process:
 the Home Assistant view authenticates the Bearer token and hands the
@@ -18,7 +18,7 @@ except ImportError:  # Offline tests
     from policy import PolicyError, authorize_call
     from tools import TOOLS, public_definitions
 
-    VERSION = "0.1.0-beta.2"
+    VERSION = "0.2.0-beta.1"
 
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-03-26", "2025-06-18")
 # A newer client may propose 2025-11-25 during initialize; negotiate back
@@ -26,6 +26,8 @@ SUPPORTED_PROTOCOL_VERSIONS = ("2025-03-26", "2025-06-18")
 CLIENT_PROTOCOL_VERSIONS = SUPPORTED_PROTOCOL_VERSIONS + ("2025-11-25",)
 DEFAULT_PROTOCOL_VERSION = "2025-06-18"
 
+# 16 KiB covers every read tool; Safe Print stage chunks carry up to
+# 8 KiB decoded (~11 KiB base64) plus envelope, still well bounded.
 MAX_ARGUMENT_BYTES = 16 * 1024
 
 
@@ -41,7 +43,7 @@ def _result(request_id, result):
     return {"jsonrpc": "2.0", "id": request_id, "result": result}
 
 
-async def handle_message(client, allowed, message):
+async def handle_message(client, allowed, message, context=None):
     """Handle one JSON-RPC message; return a response dict or None."""
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return _error(None, -32600, "Invalid Request")
@@ -70,9 +72,14 @@ async def handle_message(client, allowed, message):
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": {"name": "Moonraker MCP", "version": VERSION},
                 "instructions": (
-                    "Read-only Moonraker printer information. This phase "
-                    "cannot start, pause, resume or cancel prints, upload "
-                    "files, run G-code or switch power."
+                    "Moonraker printer access. Read-only tools are always "
+                    "available per enabled profiles. Safe Print write tools "
+                    "only appear when the user enabled the master switch and "
+                    "the individual permission in Home Assistant; they change "
+                    "printer state, so obtain explicit user approval before "
+                    "calling them and never retry a physical command "
+                    "automatically. There is no arbitrary G-code execution "
+                    "or power switching."
                 ),
             },
         )
@@ -93,12 +100,15 @@ async def handle_message(client, allowed, message):
         try:
             authorize_call(name, allowed)
         except PolicyError:
-            return _tool_error(request_id, "Tool is not permitted by read-only policy")
+            return _tool_error(request_id, "Tool is not permitted by policy")
         tool = TOOLS.get(name)
         if tool is None:
             return _tool_error(request_id, "Unknown tool")
         try:
-            output = await tool["handler"](client, arguments)
+            if tool.get("needs_context"):
+                output = await tool["handler"](client, arguments, context)
+            else:
+                output = await tool["handler"](client, arguments)
         except MoonrakerError as exc:
             return _tool_error(request_id, str(exc))
         except Exception:  # Never leak internals, URLs or secrets.

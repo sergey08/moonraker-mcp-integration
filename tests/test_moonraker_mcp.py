@@ -1,4 +1,4 @@
-"""Offline tests for the read-only Moonraker MCP integration core.
+"""Offline tests for the Moonraker MCP integration core.
 
 Run with: python -m unittest discover -s tests -v
 No Home Assistant, printer or network is required; the Moonraker
@@ -27,7 +27,13 @@ from client import (
     validate_base_url,
     validate_filename,
 )
-from policy import OPTIONAL_PROFILES, PolicyError, allowed_tools, authorize_call
+from policy import (
+    OPTIONAL_PROFILES,
+    WRITE_TOOLS,
+    PolicyError,
+    allowed_tools,
+    authorize_call,
+)
 from protocol import handle_message
 from tools import TOOLS, normalize_filament_slots, normalize_print_status
 
@@ -108,13 +114,14 @@ class PolicyTests(unittest.TestCase):
     def test_all_profiles_have_23_read_only_tools(self):
         allowed = allowed_tools(list(OPTIONAL_PROFILES))
         self.assertEqual(len(allowed), 23)
-        self.assertEqual(allowed, frozenset(TOOLS))
+        self.assertEqual(allowed, frozenset(TOOLS) - WRITE_TOOLS)
+        self.assertEqual(len(TOOLS), 31)
 
     def test_unknown_profile_fails_closed(self):
         with self.assertRaises(PolicyError):
             allowed_tools(["print_start"])
 
-    def test_write_tools_never_authorized(self):
+    def test_write_tools_never_authorized_without_permissions(self):
         allowed = allowed_tools(list(OPTIONAL_PROFILES))
         for name in (
             "moonraker_safe_print_start",

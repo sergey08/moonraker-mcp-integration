@@ -1,9 +1,10 @@
-"""Config flow for Moonraker MCP (read-only phase A)."""
+"""Config flow for Moonraker MCP."""
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -20,8 +21,9 @@ from .const import (
     CONF_PROFILES,
     DEFAULT_MOONRAKER_URL,
     DOMAIN,
+    WRITE_PERMISSION_KEYS,
 )
-from .policy import PROFILE_NAMES, allowed_tools
+from .policy import PROFILE_NAMES, allowed_tools, write_tools_for
 
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 PROFILES_SELECTOR = SelectSelector(
@@ -33,6 +35,7 @@ PROFILES_SELECTOR = SelectSelector(
     )
 )
 MIN_TOKEN_LENGTH = 32
+BOOLEAN = BooleanSelector()
 
 
 def _validate(values):
@@ -47,11 +50,25 @@ def _validate(values):
         allowed_tools(values.get(CONF_PROFILES, []))
     except ValueError:
         return "invalid_profiles"
+    try:
+        write_tools_for(
+            {key: values.get(key, False) for key in WRITE_PERMISSION_KEYS}
+        )
+    except ValueError:
+        return "invalid_write_permissions"
     return None
 
 
+def _write_schema_fields(current):
+    """Safe Print switches, all off unless explicitly enabled."""
+    return {
+        vol.Optional(key, default=bool(current.get(key, False))): BOOLEAN
+        for key in WRITE_PERMISSION_KEYS
+    }
+
+
 class MoonrakerMCPConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Configure a single read-only Moonraker MCP instance."""
+    """Configure a single Moonraker MCP instance."""
 
     VERSION = 1
 
@@ -67,6 +84,10 @@ class MoonrakerMCPConfigFlow(ConfigFlow, domain=DOMAIN):
                 ).strip(),
                 CONF_MCP_TOKEN: user_input[CONF_MCP_TOKEN].strip(),
                 CONF_PROFILES: user_input.get(CONF_PROFILES, []),
+                **{
+                    key: bool(user_input.get(key, False))
+                    for key in WRITE_PERMISSION_KEYS
+                },
             }
             error = _validate(values)
             if error is None:
@@ -84,6 +105,7 @@ class MoonrakerMCPConfigFlow(ConfigFlow, domain=DOMAIN):
                     vol.Optional(CONF_MOONRAKER_API_KEY, default=""): PASSWORD,
                     vol.Required(CONF_MCP_TOKEN): PASSWORD,
                     vol.Optional(CONF_PROFILES, default=[]): PROFILES_SELECTOR,
+                    **_write_schema_fields({}),
                 }
             ),
             errors=errors,
@@ -154,29 +176,45 @@ class MoonrakerMCPConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class MoonrakerMCPOptionsFlow(OptionsFlow):
-    """Edit the optional read-only profiles."""
+    """Edit read-only profiles and Safe Print write permissions."""
 
     async def async_step_init(self, user_input=None):
+        current = {**self.config_entry.data, **self.config_entry.options}
         if user_input is not None:
             profiles = user_input.get(CONF_PROFILES, [])
+            write_permissions = {
+                key: bool(user_input.get(key, False))
+                for key in WRITE_PERMISSION_KEYS
+            }
             try:
-                allowed_tools(profiles)
+                allowed_tools(profiles, write_permissions)
             except ValueError:
                 return self.async_show_form(
                     step_id="init",
-                    data_schema=self._schema(profiles),
+                    data_schema=self._schema({**current, **write_permissions,
+                                               CONF_PROFILES: profiles}),
                     errors={"base": "invalid_profiles"},
                 )
-            return self.async_create_entry(
-                title="", data={CONF_PROFILES: profiles}
-            )
-        current = self.config_entry.options.get(
-            CONF_PROFILES, self.config_entry.data.get(CONF_PROFILES, [])
+            # Preserve any other stored options instead of replacing
+            # the whole options dict.
+            data = {
+                **self.config_entry.options,
+                CONF_PROFILES: profiles,
+                **write_permissions,
+            }
+            return self.async_create_entry(title="", data=data)
+        return self.async_show_form(
+            step_id="init", data_schema=self._schema(current)
         )
-        return self.async_show_form(step_id="init", data_schema=self._schema(current))
 
     @staticmethod
     def _schema(current):
         return vol.Schema(
-            {vol.Optional(CONF_PROFILES, default=list(current)): PROFILES_SELECTOR}
+            {
+                vol.Optional(
+                    CONF_PROFILES,
+                    default=list(current.get(CONF_PROFILES, [])),
+                ): PROFILES_SELECTOR,
+                **_write_schema_fields(current),
+            }
         )
