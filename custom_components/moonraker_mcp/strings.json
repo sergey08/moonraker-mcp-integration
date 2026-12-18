@@ -57,7 +57,7 @@
         "data_description": {
           "enable_tunnel": "Optional bridge so ChatGPT can reach this MCP server through OpenAI's Secure MCP Tunnel. Off by default; place the official tunnel-client binary in the private tunnel folder first (see README).",
           "tunnel_id": "Your existing OpenAI tunnel identifier, starting with tunnel_.",
-          "tunnel_api_key": "Stored in a private file, never shown. Key stored: {tunnel_key_stored} · Binary present: {tunnel_binary} · Tunnel state: {tunnel_status}",
+          "tunnel_api_key": "Stored in a private file, never shown. Key stored: {tunnel_key_stored} · Binary present: {tunnel_binary} · Tunnel state: {tunnel_status} Restarts: {tunnel_restarts} · Last exit: {tunnel_last_exit} · Last error: {tunnel_last_error}",
           "permissions": "Tick only what MCP clients may do. Read permissions expose extra data; the five base tools are always available. Print-control actions stay hidden and denied unless you tick BOTH the master switch and each action: anyone holding the MCP token (or reaching the ChatGPT tunnel) could then change printer state, so enable only what you need."
         }
       }

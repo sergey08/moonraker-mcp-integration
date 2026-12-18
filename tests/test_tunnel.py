@@ -21,6 +21,7 @@ from tunnel import (  # noqa: E402
     TunnelManager,
     TunnelPaths,
     build_command,
+    sanitize_log_line,
     sanitized_env,
     validate_runtime_key,
     validate_tunnel_id,
@@ -209,6 +210,38 @@ class LifecycleTests(unittest.TestCase):
 
         asyncio.run(scenario())
 
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def test_sanitize_redacts_and_bounds(self):
+        line = sanitize_log_line(
+            f"WARN poll failed tunnel_x {KEY} Bearer abcdef " + "x"*900,
+            secrets=[KEY, "tunnel_x"])
+        self.assertNotIn(KEY, line); self.assertNotIn("tunnel_x", line)
+        self.assertNotIn("abcdef", line); self.assertLessEqual(len(line), 500)
+
+    def test_capture_sets_last_error_and_status(self):
+        async def scenario():
+            with tempfile.TemporaryDirectory() as tmp:
+                paths = make_paths(tmp)
+                class Proc(FakeProcess):
+                    def __init__(self):
+                        super().__init__(code=7)
+                        self.stdout = self._lines()
+                    async def _lines(self):
+                        yield f"ERROR poll transport failed for tunnel_x key {KEY}\n".encode()
+                async def spawn(command): return Proc()
+                async def handler(token, message): return None
+                manager = TunnelManager(paths, "tunnel_x", TOKEN, handler,
+                                        restart_delays=(), spawn=spawn)
+                await manager.start(); await asyncio.wait_for(manager._task, timeout=5)
+                status = manager.status()
+                self.assertEqual(status["last_exit_code"], 7)
+                self.assertIn("poll transport failed", status["last_error"])
+                self.assertNotIn(KEY, status["last_error"])
+                self.assertNotIn("tunnel_x", status["last_error"])
+                await manager.stop()
+        asyncio.run(scenario())
 
 if __name__ == "__main__":
     unittest.main()

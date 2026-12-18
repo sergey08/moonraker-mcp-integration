@@ -5,7 +5,7 @@
 Assistant integration distributed through HACS. Read-only by default, with
 opt-in Safe Print write tools.
 
-> **Beta 0.3.0-beta.1 adds the optional ChatGPT tunnel** (below).
+> **Beta 0.3.0-beta.2 adds the optional ChatGPT tunnel** (below).
 > Stable 0.2.2 — read-only phase A + Safe Print phase B.** All 31 tools
 > are included: 23 read-only tools and 8 Safe Print write tools. Write
 > tools stay hidden and denied until you enable the master switch **and**

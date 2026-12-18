@@ -30,6 +30,21 @@ MAX_BODY = 1024 * 1024
 MAX_HEADER_BYTES = 64 * 1024
 RESTART_DELAYS = (5, 15, 30, 60, 120, 300)
 STOP_TIMEOUT = 5
+MAX_LOG_LINE = 500
+MAX_LOG_LINES_PER_RUN = 200
+_SECRET_RE = re.compile(r"(sk-[A-Za-z0-9_-]{8,}|tunnel_[A-Za-z0-9_-]+|Bearer\s+\S+)", re.I)
+
+
+def sanitize_log_line(line, secrets=()):
+    """Bound and redact one tunnel-client output line."""
+    if isinstance(line, bytes):
+        line = line.decode("utf-8", "replace")
+    text = str(line).strip()
+    for secret in secrets:
+        if secret:
+            text = text.replace(str(secret), "[redacted]")
+    text = _SECRET_RE.sub("[redacted]", text)
+    return text[:MAX_LOG_LINE]
 
 
 class TunnelError(Exception):
@@ -266,13 +281,15 @@ class TunnelManager:
         self.state = "stopped"
         self.restarts = 0
         self.last_exit_code = None
+        self.last_error = None
+        self._log_tasks = set()
 
     async def _default_spawn(self, command):
         return await asyncio.create_subprocess_exec(
             *command,
             stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
             env=sanitized_env(),
         )
 
@@ -281,9 +298,40 @@ class TunnelManager:
             "state": self.state,
             "restarts": self.restarts,
             "last_exit_code": self.last_exit_code,
+            "last_error": self.last_error,
             "key_stored": self.paths.has_key(),
             "binary_present": self.paths.binary.is_file(),
         }
+
+    def _secrets(self):
+        secrets = [self.tunnel_id, self._token]
+        try:
+            secrets.append(self.paths.api_key_file.read_text(encoding="utf-8").strip())
+        except OSError:
+            pass
+        return secrets
+
+    async def _capture_output(self, process):
+        stream = getattr(process, "stdout", None)
+        if stream is None:
+            return
+        secrets = self._secrets()
+        count = 0
+        try:
+            async for raw in stream:
+                line = sanitize_log_line(raw, secrets)
+                if not line:
+                    continue
+                if any(word in line.lower() for word in
+                       ("error", "warn", "fail", "timeout", "timed out", "denied", "unauthorized", "404", "401", "403")):
+                    self.last_error = line
+                count += 1
+                if count <= MAX_LOG_LINES_PER_RUN:
+                    _LOGGER.warning("Moonraker MCP tunnel-client: %s", line)
+                elif count == MAX_LOG_LINES_PER_RUN + 1:
+                    _LOGGER.warning("Moonraker MCP tunnel-client: further output suppressed for this run")
+        except (asyncio.CancelledError, OSError, ValueError):
+            pass
 
     async def start(self):
         """Preflight fail-closed, then supervise in the background."""
@@ -307,7 +355,14 @@ class TunnelManager:
                 self.state = "failed"
                 return
             self.state = "running"
+            capture = asyncio.ensure_future(self._capture_output(self._process))
+            self._log_tasks.add(capture)
+            capture.add_done_callback(self._log_tasks.discard)
             code = await self._process.wait()
+            try:
+                await asyncio.wait_for(capture, timeout=2)
+            except (asyncio.TimeoutError, asyncio.CancelledError):
+                capture.cancel()
             self.last_exit_code = code
             self._process = None
             if self._stopping:

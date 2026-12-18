@@ -269,6 +269,9 @@ class MoonrakerMCPOptionsFlow(OptionsFlow):
         state = tunnel.state if tunnel is not None else "stopped"
         return {
             "tunnel_status": state,
+            "tunnel_restarts": str(getattr(tunnel, "restarts", 0)),
+            "tunnel_last_exit": str(getattr(tunnel, "last_exit_code", None) if getattr(tunnel, "last_exit_code", None) is not None else "—"),
+            "tunnel_last_error": getattr(tunnel, "last_error", None) or "—",
             "tunnel_key_stored": "✓" if paths.has_key() else "—",
             "tunnel_binary": "✓" if paths.binary.is_file() else "—",
         }
