@@ -5,7 +5,7 @@
 Assistant integration distributed through HACS. Read-only by default, with
 opt-in Safe Print write tools.
 
-> **Beta 0.3.0-beta.2 adds the optional ChatGPT tunnel** (below).
+> **Beta 0.3.0-beta.3 adds the optional ChatGPT tunnel** (below).
 > Stable 0.2.2 — read-only phase A + Safe Print phase B.** All 31 tools
 > are included: 23 read-only tools and 8 Safe Print write tools. Write
 > tools stay hidden and denied until you enable the master switch **and**
@@ -116,14 +116,22 @@ MCP integration:
    `config/.storage/moonraker_mcp/tunnel/bin/tunnel-client` and make it
    executable (`chmod +x`). The integration creates the private
    (0700) folders on first use.
-3. In **Configure** options enable the ChatGPT tunnel, enter your
-   existing Tunnel ID (`tunnel_…`) and a runtime key (a fresh,
-   restricted key is recommended after migrating). The key is stored
+3. Create the runtime key in the OpenAI Platform under
+   **Organization → API keys**
+   (https://platform.openai.com/settings/organization/api-keys), in
+   the **same organization that owns the tunnel**: choose
+   **Restricted** and grant only **Tunnels Read + Use**. It is not
+   created inside the tunnel's edit form, and a generic project key
+   will not work: with a wrong or under-scoped key the client runs
+   but OpenAI answers `401 Unauthorized` and ChatGPT reports the
+   tunnel client as not seen.
+4. In **Configure** options enable the ChatGPT tunnel, enter your
+   existing Tunnel ID (`tunnel_…`) and that runtime key. The key is stored
    in a private 0600 file, never shown, and passed to the client as
    `file:` so it never appears in process arguments or logs. Blank
    keeps the stored key; the form shows whether key and binary are
    present and the tunnel state.
-4. Save: the entry reloads and the tunnel starts after a fail-closed
+5. Save: the entry reloads and the tunnel starts after a fail-closed
    preflight (id, executable binary and stored key must all be
    present). Your existing ChatGPT connector keeps pointing at the
    same tunnel, no reconfiguration needed there.
@@ -353,14 +361,22 @@ integración Obsidian MCP:
    `config/.storage/moonraker_mcp/tunnel/bin/tunnel-client` y hazlo
    ejecutable (`chmod +x`). La integración crea las carpetas privadas
    (0700) en el primer uso.
-3. En las opciones de **Configurar** activa el túnel ChatGPT, introduce
-   tu Tunnel ID existente (`tunnel_…`) y una clave de ejecución (se
-   recomienda una nueva y restringida tras migrar). La clave se guarda
+3. Crea la clave de ejecución en OpenAI Platform, en
+   **Organization → API keys**
+   (https://platform.openai.com/settings/organization/api-keys), en
+   la **misma organización dueña del túnel**: elige **Restricted** y
+   concede solo **Tunnels Read + Use**. No se crea dentro del
+   formulario de edición del túnel y una clave genérica de proyecto
+   no sirve: con una clave errónea o sin permisos el cliente corre
+   pero OpenAI responde `401 Unauthorized` y ChatGPT dice que no ve
+   al cliente del túnel.
+4. En las opciones de **Configurar** activa el túnel ChatGPT, introduce
+   tu Tunnel ID existente (`tunnel_…`) y esa clave de ejecución. La clave se guarda
    en un archivo privado 0600, nunca se muestra y se pasa al cliente
    como `file:`, sin aparecer en argumentos ni registros. Vacío
    conserva la guardada; el formulario muestra si clave y binario
    están presentes y el estado del túnel.
-4. Guarda: la entrada se recarga y el túnel arranca tras un preflight
+5. Guarda: la entrada se recarga y el túnel arranca tras un preflight
    fail-closed (ID, binario ejecutable y clave guardada deben estar).
    Tu conector de ChatGPT sigue apuntando al mismo túnel, sin
    reconfigurarlo.

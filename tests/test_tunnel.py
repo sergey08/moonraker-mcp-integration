@@ -16,6 +16,7 @@ sys.path.insert(
 )
 
 from tunnel import (  # noqa: E402
+    LogDeduper,
     LoopbackBridge,
     TunnelError,
     TunnelManager,
@@ -240,6 +241,56 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertIn("poll transport failed", status["last_error"])
                 self.assertNotIn(KEY, status["last_error"])
                 self.assertNotIn("tunnel_x", status["last_error"])
+                await manager.stop()
+        asyncio.run(scenario())
+
+    def test_deduper_collapses_repeats_with_summary(self):
+        now = [0.0]
+        deduper = LogDeduper(clock=lambda: now[0], interval=300, every=50)
+        line = ("2026/12/18 18:30:23 WARN poll failed; backing off "
+                "client_instance_id=ed341e1b99955f92 retry_in_ms=10000 "
+                "error=\"401 Unauthorized\"")
+        self.assertEqual(deduper.feed(line), [line])
+        for i in range(49):
+            repeat = line.replace("18:30:23", f"18:31:{i:02d}").replace(
+                "ed341e1b99955f92", f"{i:016x}")
+            self.assertEqual(deduper.feed(repeat), [])
+        summary = deduper.feed(line)  # 50th repeat
+        self.assertEqual(len(summary), 1)
+        self.assertIn("repeated 50 more time(s)", summary[0])
+        # A different message flushes pending repeats first.
+        deduper.feed(line); deduper.feed(line)
+        out = deduper.feed("INFO connected")
+        self.assertIn("repeated 2 more time(s)", out[0])
+        self.assertEqual(out[1], "INFO connected")
+        # Time-based summary even below the count threshold.
+        deduper.feed(line); now[0] += 301
+        out = deduper.feed(line)
+        self.assertIn("repeated 1 more time(s)", out[0])
+
+    def test_capture_deduplicates_flood(self):
+        async def scenario():
+            with tempfile.TemporaryDirectory() as tmp:
+                paths = make_paths(tmp)
+                class Proc(FakeProcess):
+                    def __init__(self):
+                        super().__init__(code=0)
+                        self.stdout = self._lines()
+                    async def _lines(self):
+                        for i in range(120):
+                            yield (f"2026/12/18 18:30:{i % 60:02d} WARN poll "
+                                   f"failed 401 Unauthorized req_{i:032x}\n").encode()
+                async def spawn(command): return Proc()
+                async def handler(token, message): return None
+                manager = TunnelManager(paths, "tunnel_x", TOKEN, handler,
+                                        restart_delays=(), spawn=spawn)
+                with self.assertLogs(level="WARNING") as logs:
+                    await manager.start()
+                    await asyncio.wait_for(manager._task, timeout=5)
+                tunnel_logs = [l for l in logs.output if "tunnel-client" in l]
+                self.assertLess(len(tunnel_logs), 10)
+                self.assertTrue(any("repeated" in l for l in tunnel_logs))
+                self.assertIn("401", manager.status()["last_error"])
                 await manager.stop()
         asyncio.run(scenario())
 

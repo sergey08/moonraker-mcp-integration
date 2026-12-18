@@ -637,7 +637,7 @@ class ProtocolWriteTests(unittest.TestCase):
             output = run(TOOLS["moonraker_mcp_version"]["handler"](
                 client, {}, context
             ))
-            self.assertEqual(output["integration_version"], "0.3.0-beta.2")
+            self.assertEqual(output["integration_version"], "0.3.0-beta.3")
             self.assertFalse(output["read_only"])
             self.assertTrue(output["safe_print_enabled"])
             output = run(TOOLS["moonraker_mcp_version"]["handler"](client, {}))

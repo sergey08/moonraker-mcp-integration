@@ -20,6 +20,7 @@ import os
 import re
 import stat
 import tempfile
+import time
 from hmac import compare_digest
 from pathlib import Path
 
@@ -32,6 +33,8 @@ RESTART_DELAYS = (5, 15, 30, 60, 120, 300)
 STOP_TIMEOUT = 5
 MAX_LOG_LINE = 500
 MAX_LOG_LINES_PER_RUN = 200
+LOG_SUMMARY_INTERVAL = 300  # seconds between repeat summaries
+LOG_SUMMARY_EVERY = 50  # ...or every this many repeats, whichever first
 _SECRET_RE = re.compile(r"(sk-[A-Za-z0-9_-]{8,}|tunnel_[A-Za-z0-9_-]+|Bearer\s+\S+)", re.I)
 
 
@@ -45,6 +48,64 @@ def sanitize_log_line(line, secrets=()):
             text = text.replace(str(secret), "[redacted]")
     text = _SECRET_RE.sub("[redacted]", text)
     return text[:MAX_LOG_LINE]
+
+
+_LOG_NOISE_RE = re.compile(
+    r"^(?:\d{4}/\d{2}/\d{2} )?\d{2}:\d{2}:\d{2}(?:\.\d+)? ?"
+    r"|\b(?:client_instance_id|request_id|req|retry_in_ms)=\S+"
+    r"|\breq_[0-9a-f]+\b|\b[0-9a-f]{16,}\b",
+    re.I,
+)
+
+
+def log_fingerprint(line):
+    """Identity of a log line ignoring timestamps and per-request ids."""
+    return _LOG_NOISE_RE.sub("", line).strip().lower()
+
+
+class LogDeduper:
+    """First occurrence logs; repeats collapse into periodic summaries.
+
+    A rejected runtime key makes tunnel-client warn every ~10 s with
+    only the timestamp/request id changing: logging each one floods
+    the Home Assistant log (200 identical warnings in beta.2).
+    """
+
+    def __init__(self, clock=time.monotonic,
+                 interval=LOG_SUMMARY_INTERVAL, every=LOG_SUMMARY_EVERY):
+        self._clock = clock
+        self._interval = interval
+        self._every = every
+        self._fingerprint = None
+        self._repeats = 0
+        self._since = None
+
+    def feed(self, line):
+        """Return lines to log for this occurrence (possibly none)."""
+        fingerprint = log_fingerprint(line)
+        now = self._clock()
+        if fingerprint != self._fingerprint:
+            out = self._summary()
+            self._fingerprint = fingerprint
+            self._repeats = 0
+            self._since = now
+            return out + [line]
+        self._repeats += 1
+        if self._repeats >= self._every or now - self._since >= self._interval:
+            return self._summary(reset_clock=True)
+        return []
+
+    def _summary(self, reset_clock=False):
+        if not self._repeats:
+            return []
+        repeats, self._repeats = self._repeats, 0
+        if reset_clock:
+            self._since = self._clock()
+        return [f"previous tunnel-client message repeated {repeats} "
+                f"more time(s); still occurring"]
+
+    def flush(self):
+        return self._summary()
 
 
 class TunnelError(Exception):
@@ -316,7 +377,17 @@ class TunnelManager:
         if stream is None:
             return
         secrets = self._secrets()
+        deduper = LogDeduper()
         count = 0
+
+        def emit(line):
+            nonlocal count
+            count += 1
+            if count <= MAX_LOG_LINES_PER_RUN:
+                _LOGGER.warning("Moonraker MCP tunnel-client: %s", line)
+            elif count == MAX_LOG_LINES_PER_RUN + 1:
+                _LOGGER.warning("Moonraker MCP tunnel-client: further output suppressed for this run")
+
         try:
             async for raw in stream:
                 line = sanitize_log_line(raw, secrets)
@@ -325,11 +396,10 @@ class TunnelManager:
                 if any(word in line.lower() for word in
                        ("error", "warn", "fail", "timeout", "timed out", "denied", "unauthorized", "404", "401", "403")):
                     self.last_error = line
-                count += 1
-                if count <= MAX_LOG_LINES_PER_RUN:
-                    _LOGGER.warning("Moonraker MCP tunnel-client: %s", line)
-                elif count == MAX_LOG_LINES_PER_RUN + 1:
-                    _LOGGER.warning("Moonraker MCP tunnel-client: further output suppressed for this run")
+                for out in deduper.feed(line):
+                    emit(out)
+            for out in deduper.flush():
+                emit(out)
         except (asyncio.CancelledError, OSError, ValueError):
             pass
 
