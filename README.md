@@ -5,18 +5,18 @@
 Assistant integration distributed through HACS. Read-only by default, with
 opt-in Safe Print write tools.
 
-> **Beta 0.3.0-beta.3 adds the optional ChatGPT tunnel** (below).
-> Stable 0.2.2 — read-only phase A + Safe Print phase B.** All 31 tools
-> are included: 23 read-only tools and 8 Safe Print write tools. Write
+> **Stable 0.3.0 — optional ChatGPT tunnel.** All 31 tools are
+> included: 23 read-only tools and 8 Safe Print write tools. Write
 > tools stay hidden and denied until you enable the master switch **and**
 > each individual permission in the integration options. There is still
 > no arbitrary G-code execution, power switching or file deletion.
 >
-> 0.2.2 polishes the options form: Safe Print permissions are now a
-> checkbox list like the read-only profiles, with descriptions in the
-> form. Existing entries keep their permissions. HACS installs from
-> the `moonraker_mcp.zip` release asset, so real version numbers are
-> shown instead of commit hashes.
+> 0.3.0 brings back the OpenAI Secure MCP Tunnel for ChatGPT as an
+> opt-in (off by default, see below), with one unified translated
+> Permissions list, tunnel diagnostics in the options form and a
+> deduplicated tunnel log. Existing entries keep their permissions.
+> Marketplace installs from the `moonraker_mcp.zip` release asset, so
+> real version numbers are shown instead of commit hashes.
 
 ## Features
 
@@ -31,6 +31,9 @@ opt-in Safe Print write tools.
 - Safe Print write tools (8), off by default: start, pause, resume and
   cancel prints, operation status, and staged G-code upload that never
   starts a print. See the Safe Print section below.
+- Optional ChatGPT tunnel (OpenAI Secure MCP Tunnel), off by default:
+  manually placed official `tunnel-client` binary, private key file,
+  fail-closed preflight and bounded restart backoff. See below.
 - Fail-closed policy enforced on both `tools/list` and `tools/call`;
   unknown tools and profiles are denied.
 - Privacy filtering: no hostnames, absolute paths, NFC identifiers,
@@ -242,19 +245,20 @@ con [Moonraker](https://moonraker.readthedocs.io/), como integración nativa de
 Home Assistant distribuida por HACS. Solo lectura por defecto, con
 herramientas de escritura Safe Print opcionales.
 
-> **Estable 0.2.2 — fase A de solo lectura + fase B Safe Print.** Incluye
-> las 31 herramientas: 23 de solo lectura y 8 de escritura Safe Print.
-> Las de escritura quedan ocultas y denegadas hasta que actives el
-> interruptor maestro **y** cada permiso individual en las opciones de la
+> **Estable 0.3.0 — túnel ChatGPT opcional.** Incluye las 31
+> herramientas: 23 de solo lectura y 8 de escritura Safe Print. Las de
+> escritura quedan ocultas y denegadas hasta que actives el interruptor
+> maestro **y** cada permiso individual en las opciones de la
 > integración. Sigue sin haber ejecución arbitraria de G-code, conmutación
 > de alimentación ni borrado de archivos.
 >
-> La 0.2.2 pule el formulario de opciones: los permisos Safe Print son
-> ahora una lista de casillas como los perfiles de solo lectura, con
-> descripciones en el formulario. Las entradas existentes conservan
-> sus permisos. HACS instala desde el activo `moonraker_mcp.zip` de la
-> release, así se ven los números de versión reales en vez de hashes
-> de commit.
+> La 0.3.0 recupera el Secure MCP Tunnel de OpenAI para ChatGPT como
+> opción (desactivado por defecto, véase más abajo), con una sola lista
+> de Permisos traducida, diagnóstico del túnel en el formulario de
+> opciones y registro del túnel sin inundar. Las entradas existentes
+> conservan sus permisos. Marketplace instala desde el activo
+> `moonraker_mcp.zip` de la release, así se ven los números de versión
+> reales en vez de hashes de commit.
 
 ## Características
 
@@ -272,6 +276,10 @@ herramientas de escritura Safe Print opcionales.
   iniciar, pausar, reanudar y cancelar impresiones, estado de operación y
   subida de G-code por staging que nunca inicia una impresión. Véase la
   sección Safe Print más abajo.
+- Túnel ChatGPT opcional (Secure MCP Tunnel de OpenAI), desactivado
+  por defecto: binario oficial `tunnel-client` colocado a mano, clave
+  en archivo privado, preflight fail-closed y reinicio con backoff
+  acotado. Véase más abajo.
 - Política fail-closed aplicada en `tools/list` y en `tools/call`;
   herramientas y perfiles desconocidos se deniegan.
 - Filtrado de privacidad: no se reenvían nombres de host, rutas absolutas,
