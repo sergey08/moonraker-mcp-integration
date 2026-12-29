@@ -10,6 +10,7 @@ switching. Redirects are never followed by the transport, so
 credentials cannot leak to a redirect destination.
 """
 
+import asyncio
 import hashlib
 import json
 import math
@@ -128,6 +129,54 @@ def safe_version(value, maximum=80):
     ):
         return value
     return None
+
+
+def _prepare_upload(filename, content, expected_sha256):
+    """Validate G-code and build the multipart body.
+
+    Hashing and copying up to 32 MiB is blocking work: callers on the
+    event loop must run this in a worker thread.
+    """
+    if not isinstance(filename, str) or "/" in filename:
+        raise MoonrakerError("Only flat filenames allowed")
+    validate_filename(filename)
+    if any(ch in filename for ch in ('"', ";")):
+        raise MoonrakerError("Unsafe multipart filename")
+    if not filename.lower().endswith((".gcode", ".gco")):
+        raise MoonrakerError("Only G-code accepted")
+    if type(content) is not bytes or not 0 < len(content) <= 32 * 1024 * 1024:
+        raise MoonrakerError("Invalid G-code size")
+    digest = hashlib.sha256(content).hexdigest()
+    if (
+        type(expected_sha256) is not str
+        or len(expected_sha256) != 64
+        or digest != expected_sha256.lower()
+    ):
+        raise MoonrakerError("SHA-256 mismatch")
+    if b"\x00" in content:
+        raise MoonrakerError("Binary input refused")
+    boundary = "moonraker-safe-" + secrets.token_hex(24)
+    body = bytearray()
+    for key, value in (("root", "gcodes"), ("path", ""), ("print", "false")):
+        body.extend(
+            (
+                "--" + boundary
+                + '\r\nContent-Disposition: form-data; name="'
+                + key + '"\r\n\r\n' + value + "\r\n"
+            ).encode()
+        )
+    body.extend(
+        (
+            "--" + boundary
+            + '\r\nContent-Disposition: form-data; name="file"; filename="'
+            + filename
+            + '"\r\nContent-Type: application/octet-stream\r\n\r\n'
+        ).encode()
+    )
+    body.extend(content)
+    body.extend(("\r\n--" + boundary + "--\r\n").encode())
+    return bytes(body), boundary, digest
+
 
 
 class MoonrakerClient:
@@ -265,48 +314,13 @@ class MoonrakerClient:
 
     async def upload_gcode(self, filename, content, expected_sha256):
         """Upload staged G-code with print=false; never starts a print."""
-        if not isinstance(filename, str) or "/" in filename:
-            raise MoonrakerError("Only flat filenames allowed")
-        validate_filename(filename)
-        if any(ch in filename for ch in ('"', ";")):
-            raise MoonrakerError("Unsafe multipart filename")
-        if not filename.lower().endswith((".gcode", ".gco")):
-            raise MoonrakerError("Only G-code accepted")
-        if type(content) is not bytes or not 0 < len(content) <= 32 * 1024 * 1024:
-            raise MoonrakerError("Invalid G-code size")
-        digest = hashlib.sha256(content).hexdigest()
-        if (
-            type(expected_sha256) is not str
-            or len(expected_sha256) != 64
-            or digest != expected_sha256.lower()
-        ):
-            raise MoonrakerError("SHA-256 mismatch")
-        if b"\x00" in content:
-            raise MoonrakerError("Binary input refused")
-        boundary = "moonraker-safe-" + secrets.token_hex(24)
-        body = bytearray()
-        for key, value in (("root", "gcodes"), ("path", ""), ("print", "false")):
-            body.extend(
-                (
-                    "--" + boundary
-                    + '\r\nContent-Disposition: form-data; name="'
-                    + key + '"\r\n\r\n' + value + "\r\n"
-                ).encode()
-            )
-        body.extend(
-            (
-                "--" + boundary
-                + '\r\nContent-Disposition: form-data; name="file"; filename="'
-                + filename
-                + '"\r\nContent-Type: application/octet-stream\r\n\r\n'
-            ).encode()
+        body, boundary, digest = await asyncio.to_thread(
+            _prepare_upload, filename, content, expected_sha256
         )
-        body.extend(content)
-        body.extend(("\r\n--" + boundary + "--\r\n").encode())
         raw = await self._request(
             "POST",
             "/server/files/upload",
-            body=bytes(body),
+            body=body,
             max_bytes=16 * 1024,
             content_type="multipart/form-data; boundary=" + boundary,
             # Moonraker answers uploads with 201 Created; older builds

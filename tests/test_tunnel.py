@@ -272,6 +272,37 @@ class DiagnosticsTests(unittest.TestCase):
                 await manager.stop()
         asyncio.run(scenario())
 
+    def test_start_preflight_runs_off_event_loop(self):
+        async def scenario():
+            with tempfile.TemporaryDirectory() as tmp:
+                paths = make_paths(tmp)
+                self.assertEqual(paths.presence(), (True, True))
+                seen = {}
+                original = paths.preflight
+
+                def recording_preflight(tunnel_id):
+                    seen["thread"] = threading.get_ident()
+                    return original(tunnel_id)
+
+                paths.preflight = recording_preflight
+
+                async def spawn(command):
+                    return FakeProcess(code=0)
+
+                async def handler(token, message):
+                    return None
+
+                manager = TunnelManager(
+                    paths, "tunnel_x", TOKEN, handler,
+                    restart_delays=(), spawn=spawn)
+                await manager.start()
+                await asyncio.wait_for(manager._task, timeout=5)
+                self.assertIn("thread", seen)
+                self.assertNotEqual(seen["thread"], threading.get_ident())
+                await manager.stop()
+
+        asyncio.run(scenario())
+
     def test_deduper_collapses_repeats_with_summary(self):
         now = [0.0]
         deduper = LogDeduper(clock=lambda: now[0], interval=300, every=50)

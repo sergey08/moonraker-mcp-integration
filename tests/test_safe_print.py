@@ -11,6 +11,7 @@ import hashlib
 import json
 import sys
 import tempfile
+import threading
 import unittest
 import uuid
 from pathlib import Path
@@ -24,6 +25,7 @@ sys.path.insert(
     ),
 )
 
+import client as client_module
 from client import MoonrakerClient, MoonrakerError
 from policy import (
     PolicyError,
@@ -576,6 +578,31 @@ class UploadTests(unittest.TestCase):
         result = run(client.upload_gcode("part.gcode", content, digest))
         self.assertTrue(result["uploaded"])
 
+    def test_upload_preparation_runs_off_event_loop(self):
+        content = b"; threaded\n"
+        digest = hashlib.sha256(content).hexdigest()
+        seen = {}
+        original = client_module._prepare_upload
+
+        def recording_prepare(*args):
+            seen["thread"] = threading.get_ident()
+            return original(*args)
+
+        async def transport(method, url, headers, body):
+            return 201, json.dumps(
+                {"root": "gcodes", "item": {"path": "part.gcode"}}
+            ).encode()
+
+        client_module._prepare_upload = recording_prepare
+        try:
+            client = MoonrakerClient(transport, "http://printer.local:7125")
+            result = run(client.upload_gcode("part.gcode", content, digest))
+        finally:
+            client_module._prepare_upload = original
+        self.assertTrue(result["uploaded"])
+        self.assertIn("thread", seen)
+        self.assertNotEqual(seen["thread"], threading.get_ident())
+
     def test_upload_without_staged_file_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             transport = StatefulTransport()
@@ -637,7 +664,7 @@ class ProtocolWriteTests(unittest.TestCase):
             output = run(TOOLS["moonraker_mcp_version"]["handler"](
                 client, {}, context
             ))
-            self.assertEqual(output["integration_version"], "0.3.1")
+            self.assertEqual(output["integration_version"], "0.3.2")
             self.assertFalse(output["read_only"])
             self.assertTrue(output["safe_print_enabled"])
             output = run(TOOLS["moonraker_mcp_version"]["handler"](client, {}))

@@ -166,6 +166,13 @@ class TunnelPaths:
         except OSError:
             return False
 
+    def presence(self):
+        """Return (key stored, binary present); touches disk.
+
+        Callers on the event loop must run this in an executor job.
+        """
+        return self.has_key(), self.binary.is_file()
+
     def store_key(self, key):
         """Atomically write the runtime key as a 0600 private file."""
         key = validate_runtime_key(key)
@@ -405,7 +412,7 @@ class TunnelManager:
 
     async def start(self):
         """Preflight fail-closed, then supervise in the background."""
-        self.paths.preflight(self.tunnel_id)
+        await asyncio.to_thread(self.paths.preflight, self.tunnel_id)
         self._bridge = LoopbackBridge(self._token, self._handler)
         await self._bridge.start()
         self._stopping = False

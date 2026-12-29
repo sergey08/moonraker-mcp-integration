@@ -238,11 +238,16 @@ class MoonrakerMCPOptionsFlow(OptionsFlow):
                 except TunnelError:
                     error = "invalid_tunnel_key"
             if error is not None:
+                presence = await self.hass.async_add_executor_job(
+                    paths.presence
+                )
                 return self.async_show_form(
                     step_id="init",
                     data_schema=self._schema(current),
                     errors={"base": error},
-                    description_placeholders=self._placeholders(paths),
+                    description_placeholders=self._placeholders(
+                        paths, presence
+                    ),
                 )
             if tunnel_key:
                 # Stored as a private file, never in entry options.
@@ -257,13 +262,14 @@ class MoonrakerMCPOptionsFlow(OptionsFlow):
             }
             data.pop(CONF_TUNNEL_API_KEY, None)
             return self.async_create_entry(title="", data=data)
+        presence = await self.hass.async_add_executor_job(paths.presence)
         return self.async_show_form(
             step_id="init",
             data_schema=self._schema(current),
-            description_placeholders=self._placeholders(paths),
+            description_placeholders=self._placeholders(paths, presence),
         )
 
-    def _placeholders(self, paths):
+    def _placeholders(self, paths, presence):
         runtime = getattr(self.config_entry, "runtime_data", None)
         tunnel = getattr(runtime, "tunnel", None)
         state = tunnel.state if tunnel is not None else "stopped"
@@ -272,8 +278,8 @@ class MoonrakerMCPOptionsFlow(OptionsFlow):
             "tunnel_restarts": str(getattr(tunnel, "restarts", 0)),
             "tunnel_last_exit": str(getattr(tunnel, "last_exit_code", None) if getattr(tunnel, "last_exit_code", None) is not None else "—"),
             "tunnel_last_error": getattr(tunnel, "last_error", None) or "—",
-            "tunnel_key_stored": "✓" if paths.has_key() else "—",
-            "tunnel_binary": "✓" if paths.binary.is_file() else "—",
+            "tunnel_key_stored": "✓" if presence[0] else "—",
+            "tunnel_binary": "✓" if presence[1] else "—",
         }
 
     @staticmethod
