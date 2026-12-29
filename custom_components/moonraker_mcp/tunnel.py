@@ -376,7 +376,7 @@ class TunnelManager:
         stream = getattr(process, "stdout", None)
         if stream is None:
             return
-        secrets = self._secrets()
+        secrets = await asyncio.to_thread(self._secrets)
         deduper = LogDeduper()
         count = 0
 

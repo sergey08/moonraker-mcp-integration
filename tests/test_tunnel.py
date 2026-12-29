@@ -6,6 +6,7 @@ import os
 import stat
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -241,6 +242,33 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertIn("poll transport failed", status["last_error"])
                 self.assertNotIn(KEY, status["last_error"])
                 self.assertNotIn("tunnel_x", status["last_error"])
+                await manager.stop()
+        asyncio.run(scenario())
+
+    def test_capture_reads_secrets_off_event_loop(self):
+        async def scenario():
+            with tempfile.TemporaryDirectory() as tmp:
+                paths = make_paths(tmp)
+                class Proc(FakeProcess):
+                    def __init__(self):
+                        super().__init__(code=0)
+                        self.stdout = self._lines()
+                    async def _lines(self):
+                        yield b"INFO connected\n"
+                async def spawn(command): return Proc()
+                async def handler(token, message): return None
+                manager = TunnelManager(paths, "tunnel_x", TOKEN, handler,
+                                        restart_delays=(), spawn=spawn)
+                seen = {}
+                original = manager._secrets
+                def recording_secrets():
+                    seen["thread"] = threading.get_ident()
+                    return original()
+                manager._secrets = recording_secrets
+                await manager.start()
+                await asyncio.wait_for(manager._task, timeout=5)
+                self.assertIn("thread", seen)
+                self.assertNotEqual(seen["thread"], threading.get_ident())
                 await manager.stop()
         asyncio.run(scenario())
 

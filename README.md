@@ -5,18 +5,21 @@
 Assistant integration distributed through HACS. Read-only by default, with
 opt-in Safe Print write tools.
 
-> **Stable 0.3.0 — optional ChatGPT tunnel.** All 31 tools are
+> **Stable 0.3.1 — optional ChatGPT tunnel.** All 31 tools are
 > included: 23 read-only tools and 8 Safe Print write tools. Write
 > tools stay hidden and denied until you enable the master switch **and**
 > each individual permission in the integration options. There is still
 > no arbitrary G-code execution, power switching or file deletion.
 >
-> 0.3.0 brings back the OpenAI Secure MCP Tunnel for ChatGPT as an
-> opt-in (off by default, see below), with one unified translated
-> Permissions list, tunnel diagnostics in the options form and a
-> deduplicated tunnel log. Existing entries keep their permissions.
-> Marketplace installs from the `moonraker_mcp.zip` release asset, so
-> real version numbers are shown instead of commit hashes.
+> 0.3.1 keeps the OpenAI Secure MCP Tunnel for ChatGPT as an opt-in
+> (off by default, see below), with one unified translated Permissions
+> list, tunnel diagnostics in the options form and a deduplicated
+> tunnel log. Tunnel log secret redaction now reads the private key
+> file in a worker thread, so slow storage cannot stall Home
+> Assistant when the tunnel starts or restarts. Existing entries keep
+> their permissions. Marketplace installs from the
+> `moonraker_mcp.zip` release asset, so real version numbers are
+> shown instead of commit hashes.
 
 ## Features
 
@@ -245,20 +248,23 @@ con [Moonraker](https://moonraker.readthedocs.io/), como integración nativa de
 Home Assistant distribuida por HACS. Solo lectura por defecto, con
 herramientas de escritura Safe Print opcionales.
 
-> **Estable 0.3.0 — túnel ChatGPT opcional.** Incluye las 31
+> **Estable 0.3.1 — túnel ChatGPT opcional.** Incluye las 31
 > herramientas: 23 de solo lectura y 8 de escritura Safe Print. Las de
 > escritura quedan ocultas y denegadas hasta que actives el interruptor
 > maestro **y** cada permiso individual en las opciones de la
 > integración. Sigue sin haber ejecución arbitraria de G-code, conmutación
 > de alimentación ni borrado de archivos.
 >
-> La 0.3.0 recupera el Secure MCP Tunnel de OpenAI para ChatGPT como
+> La 0.3.1 mantiene el Secure MCP Tunnel de OpenAI para ChatGPT como
 > opción (desactivado por defecto, véase más abajo), con una sola lista
 > de Permisos traducida, diagnóstico del túnel en el formulario de
-> opciones y registro del túnel sin inundar. Las entradas existentes
-> conservan sus permisos. Marketplace instala desde el activo
-> `moonraker_mcp.zip` de la release, así se ven los números de versión
-> reales en vez de hashes de commit.
+> opciones y registro del túnel sin inundar. La redacción de secretos
+> del registro del túnel ahora lee el archivo privado de la clave en
+> un hilo de trabajo, así un almacenamiento lento no puede bloquear
+> Home Assistant cuando el túnel arranca o se reinicia. Las entradas
+> existentes conservan sus permisos. Marketplace instala desde el
+> activo `moonraker_mcp.zip` de la release, así se ven los números de
+> versión reales en vez de hashes de commit.
 
 ## Características
 
