@@ -2,7 +2,7 @@
 
 [Model Context Protocol](https://modelcontextprotocol.io/) access to a
 [Moonraker](https://moonraker.readthedocs.io/) 3D printer, as a native Home
-Assistant integration distributed through HACS. Read-only by default, with
+Assistant integration distributed through the Home Assistant Marketplace. Read-only by default, with
 opt-in Safe Print write tools.
 
 > **Stable 0.3.2 — optional ChatGPT tunnel.** All 31 tools are
@@ -46,24 +46,20 @@ opt-in Safe Print write tools.
 - Pure Python, no bundled or downloaded binaries, no extra requirements.
   Works on Home Assistant OS, Supervised, Container and Core.
 
-## Installation (Marketplace / HACS)
+## Installation (Marketplace)
 
-Install it from the Home Assistant **Marketplace (HACS)** — that is the
-supported route, with updates and real version numbers:
+Install it from the Home Assistant **Marketplace** — it is in the
+default catalogue, with updates and real version numbers. No custom
+repository is needed:
 
-1. Open **Marketplace / HACS** in Home Assistant and search for
-   **Moonraker MCP**. If it does not appear yet (submission to the HACS
-   default catalogue is under review,
-   [hacs/default#16579](https://github.com/hacs/default/pull/16579)), add
-   it first as a custom repository: three-dot menu → **Custom
-   repositories** → `https://github.com/sergey08/moonraker-mcp-integration`,
-   category **Integration**.
+1. Open **Marketplace** in Home Assistant and search for
+   **Moonraker MCP**.
 2. Open **Moonraker MCP** and press **Download**.
 3. Restart Home Assistant when prompted.
 4. Go to **Settings → Devices & services → Add integration → Moonraker
    MCP** and complete the configuration below.
 
-Updates then arrive through Marketplace/HACS like any other integration.
+Updates then arrive through Marketplace like any other integration.
 
 ### Manual (not recommended)
 
@@ -209,7 +205,7 @@ obtain explicit human approval before calling a write tool.
 ## Migrating from the add-on
 
 Moonraker MCP used to be a Home Assistant add-on (application). It is
-retired: install this integration from Marketplace/HACS instead, stop
+retired: install this integration from Marketplace instead, stop
 and uninstall the add-on, and point your MCP clients at the integration
 endpoint with a fresh Bearer token. Safe Print permissions, profiles
 and the journal do not carry over; tick what you need in the options.
@@ -246,7 +242,7 @@ MIT. See [LICENSE](LICENSE).
 Acceso mediante el
 [Model Context Protocol](https://modelcontextprotocol.io/) a una impresora 3D
 con [Moonraker](https://moonraker.readthedocs.io/), como integración nativa de
-Home Assistant distribuida por HACS. Solo lectura por defecto, con
+Home Assistant distribuida por el Marketplace de Home Assistant. Solo lectura por defecto, con
 herramientas de escritura Safe Print opcionales.
 
 > **Estable 0.3.2 — túnel ChatGPT opcional.** Incluye las 31
@@ -298,25 +294,19 @@ herramientas de escritura Safe Print opcionales.
 - Python puro, sin binarios empaquetados ni descargados y sin requisitos
   extra. Funciona en Home Assistant OS, Supervised, Container y Core.
 
-## Instalación (Marketplace / HACS)
+## Instalación (Marketplace)
 
-Instálala desde el **Marketplace (HACS)** de Home Assistant: es la vía
-soportada, con actualizaciones y números de versión reales:
+Instálala desde el **Marketplace** de Home Assistant: está en el
+catálogo por defecto, con actualizaciones y números de versión
+reales. No hace falta añadir ningún repositorio personalizado:
 
-1. Abre **Marketplace / HACS** en Home Assistant y busca **Moonraker
-   MCP**. Si aún no aparece (el envío al catálogo por defecto de HACS
-   está en revisión,
-   [hacs/default#16579](https://github.com/hacs/default/pull/16579)),
-   añádela antes como repositorio personalizado: menú de tres puntos →
-   **Repositorios personalizados** →
-   `https://github.com/sergey08/moonraker-mcp-integration`, categoría
-   **Integración**.
+1. Abre **Marketplace** en Home Assistant y busca **Moonraker MCP**.
 2. Abre **Moonraker MCP** y pulsa **Descargar**.
 3. Reinicia Home Assistant cuando lo pida.
 4. Ve a **Ajustes → Dispositivos y servicios → Añadir integración →
    Moonraker MCP** y completa la configuración siguiente.
 
-Las actualizaciones llegan después por Marketplace/HACS como cualquier
+Las actualizaciones llegan después por Marketplace como cualquier
 otra integración.
 
 ### Manual (no recomendado)
@@ -469,7 +459,7 @@ herramienta de escritura.
 ## Migrar desde la aplicación
 
 Moonraker MCP era antes una aplicación (add-on) de Home Assistant. Está
-retirada: instala esta integración desde Marketplace/HACS, para y
+retirada: instala esta integración desde Marketplace, para y
 desinstala la aplicación, y apunta tus clientes MCP al endpoint de la
 integración con un token Bearer nuevo. Los permisos Safe Print, los
 perfiles y el journal no se trasladan; marca lo que necesites en las
